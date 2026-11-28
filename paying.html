@@ -3,651 +3,2374 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>داشبورد هوشمند مدیریت اقساط و وام‌ها</title>
+  <title>سامانه هوشمند مدیریت اقساط و وام‌ها</title>
+  <!-- فونت وزیرمتن -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+  <!-- SheetJS برای خروجی اکسل -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Tone.js برای زنگ هشدار هوشمند -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'sans-serif'],
+          },
+          colors: {
+            brandOrange: '#F97316',
+            brandEmerald: '#10B981',
+            brandCyan: '#06B6D4',
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    body { font-family: 'Vazirmatn', sans-serif; background-color: #f4f7f8; }
-    .tab-active { background: linear-gradient(135deg, #0d9488, #059669); color: white; box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25); }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .ltr-num {
+      direction: ltr;
+      display: inline-block;
+      font-variant-numeric: tabular-nums;
+    }
+    /* اسکرول‌بار سفارشی */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.015); }
+    }
+    .animate-pulse-soft {
+      animation: pulseSoft 2.5s infinite ease-in-out;
+    }
   </style>
 </head>
-<body class="text-slate-800 min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col antialiased selection:bg-orange-100 selection:text-orange-700">
 
-  <!-- Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 via-teal-500 to-emerald-600 flex items-center justify-center text-white font-bold text-xl shadow">
-          ٪
+  <!-- نوار ابزار و هدر اصلی -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- لوگو و عنوان -->
+        <div class="flex items-center gap-3 cursor-pointer" onclick="app.goHome()">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#F97316] via-[#06B6D4] to-[#10B981] p-0.5 shadow-md shadow-orange-500/15">
+            <div class="w-full h-full bg-white rounded-[14px] flex items-center justify-center">
+              <svg class="w-6 h-6 text-[#F97316]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">دفترچه هوشمند مدیریت اقساط</h1>
+            <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+              <span id="todayJalaliBadge" class="inline-flex items-center gap-1 font-semibold text-[#06B6D4] bg-cyan-50 px-2 py-0.5 rounded-lg border border-cyan-100">
+                <!-- تاریخ شمسی امروز -->
+              </span>
+              <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                <span>در حال اتصال ابری...</span>
+              </span>
+            </div>
+          </div>
         </div>
-        <div>
-          <h1 class="text-xl font-extrabold text-slate-800">دفترچه هوشمند مدیریت اقساط</h1>
-          <p class="text-xs text-slate-500">پایگاه داده یکپارچه وام‌ها + ثبت فیش واریزی + خروجی اکسل</p>
-        </div>
-      </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="openNewLoanModal()" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition flex items-center gap-1.5 shadow-sm">
-          <span>+ افزودن وام جدید</span>
-        </button>
-        <button onclick="exportCurrentExcel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-1.5 shadow-sm">
-          <span>خروجی اکسل (XLSX)</span>
-        </button>
-        <button onclick="resetToExcelDefault()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition" title="بازگردانی داده‌های اولیه اکسل">
-          بازنشانی اولیه
-        </button>
+        <!-- دکمه‌های عملیاتی هدر -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="app.openAlarmSettingsModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-orange-50 hover:text-[#F97316] border border-slate-200 transition" title="تنظیمات هشدار و همگام‌سازی">
+            <svg class="w-4 h-4 text-[#F97316]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+            </svg>
+            <span class="hidden md:inline">تنظیمات هشدار</span>
+          </button>
+
+          <button onclick="app.exportAllExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#10B981] hover:bg-emerald-600 shadow-sm shadow-emerald-500/20 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span>خروجی اکسل کل</span>
+          </button>
+
+          <button onclick="app.openNewLoanModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-[#F97316] to-orange-500 hover:from-orange-600 hover:to-orange-500 shadow-sm shadow-orange-500/25 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            <span>افزودن وام جدید</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1 space-y-6">
-
-    <!-- KPI Cards -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpiContainer"></section>
-
-    <!-- Loan Selector Tabs -->
-    <section class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-sm font-bold text-slate-700">انتخاب حساب / وام:</span>
-        <div class="flex items-center gap-2 text-xs">
-          <button onclick="setFilterStatus('all')" id="filter-all" class="px-3 py-1 rounded-lg bg-teal-600 text-white font-medium">همه (۱۱)</button>
-          <button onclick="setFilterStatus('active')" id="filter-active" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">در حال پرداخت</button>
-          <button onclick="setFilterStatus('settled')" id="filter-settled" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">تسویه شده</button>
-        </div>
-      </div>
-      <div id="loanTabs" class="flex flex-wrap gap-2 pt-1"></div>
-    </section>
-
-    <!-- Selected Loan Detail & Add Installment Form -->
-    <section id="loanDetailSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="p-5 border-b border-slate-100 bg-gradient-to-l from-teal-50/70 to-orange-50/40 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div class="flex items-center gap-2.5">
-            <h2 id="activeLoanTitle" class="text-lg font-extrabold text-slate-800"></h2>
-            <span id="activeLoanBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
-          </div>
-          <p id="activeLoanMeta" class="text-xs text-slate-500 mt-1"></p>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button onclick="openInstallmentModal()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition shadow-sm">
-            + ثبت قسط / پرداخت جدید
-          </button>
-        </div>
-      </div>
-
-      <!-- Progress Bar -->
-      <div class="px-5 py-3 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center gap-4">
-        <div class="flex-1 min-w-[200px]">
-          <div class="flex justify-between text-xs font-semibold mb-1">
-            <span class="text-slate-600">پیشرفت بازپرداخت</span>
-            <span id="progressText" class="text-teal-700"></span>
-          </div>
-          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-            <div id="progressBar" class="h-full bg-gradient-to-l from-teal-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
-          </div>
-        </div>
-        <div class="text-xs text-slate-600 flex gap-4">
-          <span>مجموع پرداخت‌شده: <strong id="loanPaidSum" class="text-emerald-700"></strong></span>
-          <span>مانده تقریبی: <strong id="loanRemainSum" class="text-orange-600"></strong></span>
-        </div>
-      </div>
-
-      <!-- Installments Table -->
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm text-right">
-          <thead class="bg-slate-100 text-slate-600 text-xs uppercase border-b border-slate-200">
-            <tr>
-              <th class="py-3 px-4">قسط</th>
-              <th class="py-3 px-4">تاریخ سررسید</th>
-              <th class="py-3 px-4">مبلغ قسط (ریال)</th>
-              <th class="py-3 px-4">تاریخ پرداخت</th>
-              <th class="py-3 px-4">وضعیت</th>
-              <th class="py-3 px-4">فیش واریزی</th>
-              <th class="py-3 px-4">توضیحات</th>
-              <th class="py-3 px-4 text-center">عملیات</th>
-            </tr>
-          </thead>
-          <tbody id="installmentsTableBody" class="divide-y divide-slate-100"></tbody>
-        </table>
-      </div>
-    </section>
-
+  <!-- محتوای اصلی پویا -->
+  <main id="appContainer" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- محتوا توسط جاوااسکریپت رندر می‌شود -->
   </main>
 
-  <!-- Modal: Add / Edit Installment + Receipt Upload -->
-  <div id="installmentModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b pb-3">
-        <h3 id="modalTitle" class="font-extrabold text-lg text-slate-800">ثبت / ویرایش قسط</h3>
-        <button onclick="closeInstallmentModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+  <!-- فوتر -->
+  <footer class="bg-white border-t border-slate-200/70 py-4 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>سامانه جامع مدیریت اقساط، وام‌ها و اسناد بانکی — واحد پول: <strong class="text-slate-700">ریال</strong></div>
+      <div class="flex items-center gap-3">
+        <span id="cloudUserIdDisplay" class="text-[11px] text-slate-400"></span>
+        <button onclick="app.confirmResetToExcel()" class="text-rose-500 hover:text-rose-600 underline font-medium">
+          بازنشانی به داده‌های اولیه اکسل
+        </button>
       </div>
-      <form id="installmentForm" onsubmit="saveInstallment(event)" class="space-y-4">
-        <input type="hidden" id="editIndex" value="-1" />
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">شماره قسط</label>
-            <input type="text" id="inpRow" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-teal-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">تاریخ سررسید (شمسی)</label>
-            <input type="text" id="inpDueDate" placeholder="مثلاً 1405/09/18" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-teal-500" />
-          </div>
-        </div>
+    </div>
+  </footer>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">مبلغ پرداختی (ریال)</label>
-            <input type="number" id="inpAmount" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-teal-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">تاریخ پرداخت واقعی</label>
-            <input type="text" id="inpPaidDate" placeholder="مثلاً 1405/09/18" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-teal-500" />
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <input type="checkbox" id="inpIsPaid" class="w-4 h-4 accent-teal-600 rounded" checked />
-          <label for="inpIsPaid" class="text-sm font-semibold text-slate-700">این قسط پرداخت شده است</label>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">آپلود تصویر یا PDF فیش واریزی</label>
-          <input type="file" id="inpReceipt" accept="image/*,application/pdf" onchange="handleReceiptUpload(event)" class="w-full text-xs text-slate-500 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-orange-50 file:text-orange-600 hover:file:bg-orange-100" />
-          <div id="receiptPreviewBox" class="mt-2 hidden items-center justify-between bg-slate-50 p-2 rounded-xl border border-slate-200">
-            <span id="receiptFileName" class="text-xs text-teal-700 font-medium truncate"></span>
-            <button type="button" onclick="clearReceipt()" class="text-xs text-rose-500 hover:underline">حذف فیش</button>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">توضیحات</label>
-          <input type="text" id="inpDesc" placeholder="شماره پیگیری، کارت مبدا و..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-teal-500" />
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t">
-          <button type="button" onclick="closeInstallmentModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold">انصراف</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold">ذخیره اطلاعات</button>
-        </div>
-      </form>
+  <!-- کانتینر مودال‌ها و نوتیفیکیشن -->
+  <div id="modalBackdrop" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="modalContent" class="bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-2xl overflow-hidden transform transition-all my-8">
+      <!-- محتوای مودال -->
     </div>
   </div>
 
-  <!-- Modal: Add New Loan -->
-  <div id="newLoanModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b pb-3">
-        <h3 class="font-extrabold text-lg text-slate-800">تعریف وام جدید</h3>
-        <button onclick="closeNewLoanModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
-      </div>
-      <form onsubmit="createNewLoan(event)" class="space-y-3">
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">عنوان وام / بانک</label>
-          <input type="text" id="newLoanTitle" required placeholder="مثلاً وام رسالت" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">مبلغ هر قسط (ریال)</label>
-            <input type="number" id="newLoanAmount" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">روز سررسید در ماه</label>
-            <input type="number" id="newLoanDueDay" min="1" max="31" value="15" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">تعداد کل اقساط</label>
-          <input type="number" id="newLoanCount" min="1" max="120" value="12" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-        </div>
-        <div class="flex justify-end gap-2 pt-3 border-t">
-          <button type="button" onclick="closeNewLoanModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold">انصراف</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold">ایجاد وام</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <!-- Toast پیام‌های سیستم -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm"></div>
 
-  <!-- Modal: Receipt Viewer -->
-  <div id="receiptViewerModal" class="fixed inset-0 bg-slate-900/75 hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-2xl w-full p-4 space-y-3 shadow-2xl">
-      <div class="flex justify-between items-center border-b pb-2">
-        <h4 class="font-bold text-slate-800 text-sm" id="viewerTitle">مشاهده فیش واریزی</h4>
-        <button onclick="closeReceiptViewer()" class="text-slate-500 hover:text-slate-800 text-xl">&times;</button>
-      </div>
-      <div id="viewerContent" class="max-h-[75vh] overflow-auto flex justify-center bg-slate-100 rounded-xl p-2"></div>
-    </div>
-  </div>
+  <!-- اسکریپت اصلی برنامه و اتصال Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-  <script>
-    // داده‌های استخراج‌شده از فایل Paying.xlsx شما
-    const INITIAL_LOANS = [
-      {
-        id: 'melli', title: 'وام بانک ملی', dueDay: 4, defaultAmount: 112143807, status: 'در حال پرداخت', totalCount: 48,
-        installments: [
-          { row: '1', dueDate: '1404/04/04', amount: 49343275, paidDate: '1405/04/29', desc: '', isPaid: true },
-          { row: '2', dueDate: '1404/05/04', amount: 112410331, paidDate: '1404/05/07', desc: '', isPaid: true },
-          { row: '3', dueDate: '1404/06/04', amount: 112143807, paidDate: '1404/06/04', desc: '', isPaid: true },
-          { row: '4', dueDate: '1404/07/04', amount: 112143807, paidDate: '1404/07/04', desc: '', isPaid: true },
-          { row: '5', dueDate: '1404/08/04', amount: 112143807, paidDate: '1404/08/04', desc: '', isPaid: true },
-          { row: '6', dueDate: '1404/09/04', amount: 112143807, paidDate: '1404/09/04', desc: '', isPaid: true }
-        ]
+    // =========================================================================
+    // ۱. توابع تبدیل و محاسبات تقویم شمسی (جلالی)
+    // =========================================================================
+    const JalaliUtils = {
+      g2d(gy, gm, gd) {
+        let d = this.div((gy + this.div(gm - 8, 6) + 100100) * 1461, 4)
+          + this.div(153 * this.mod(gm + 9, 12) + 2, 5)
+          + gd - 34840408;
+        d = d - this.div(this.div(gy + 100100 + this.div(gm - 8, 6), 100) * 3, 4) + 752;
+        return d;
       },
-      {
-        id: 'tajhizat', title: 'وام خرید تجهیزات (بانک ملت - شرکت)', dueDay: 28, defaultAmount: 50471000, status: 'در حال پرداخت', totalCount: 48,
-        installments: [
-          { row: '1', dueDate: '1402/12/28', amount: 51397344, paidDate: '1403/01/16', desc: '', isPaid: true },
-          { row: '2', dueDate: '1403/01/28', amount: 50471000, paidDate: '1403/01/28', desc: '', isPaid: true },
-          { row: '3', dueDate: '1403/02/28', amount: 50471000, paidDate: '1403/02/28', desc: '', isPaid: true },
-          { row: '33', dueDate: '1405/08/28', amount: 50471000, paidDate: '1405/08/28', desc: 'آخرین قسط ثبت‌شده در اکسل (۳۳ از ۴۸)', isPaid: true }
-        ]
-      },
-      {
-        id: 'tejarat', title: 'وام بانک تجارت', dueDay: 18, defaultAmount: 37742467, status: 'در حال پرداخت', totalCount: 48,
-        installments: [
-          { row: '1', dueDate: '1404/04/18', amount: 37742467, paidDate: '1405/04/18', desc: '', isPaid: true },
-          { row: '2', dueDate: '1405/05/18', amount: 37742467, paidDate: '1405/05/18', desc: '', isPaid: true },
-          { row: '3', dueDate: '1405/06/18', amount: 37742467, paidDate: '1405/06/18', desc: '', isPaid: true },
-          { row: '4', dueDate: '1405/07/18', amount: 38110335, paidDate: '1405/08/04', desc: '', isPaid: true },
-          { row: '5', dueDate: '1405/08/18', amount: 37990216, paidDate: '1405/08/28', desc: '', isPaid: true }
-        ]
-      },
-      {
-        id: 'mehr', title: 'وام فوری بانک مهر ایران', dueDay: 9, defaultAmount: 16900000, status: 'در حال پرداخت', totalCount: 48,
-        installments: [
-          { row: '1', dueDate: '1404/08/09', amount: 9800000, paidDate: '1404/08/09', desc: '', isPaid: true },
-          { row: '2', dueDate: '1404/09/09', amount: 16900000, paidDate: '1404/09/09', desc: '', isPaid: true },
-          { row: '12', dueDate: '1405/07/09', amount: 16900000, paidDate: '1405/07/09', desc: '', isPaid: true },
-          { row: '13', dueDate: '1405/08/09', amount: 6082000, paidDate: '1405/08/09', desc: 'قسط ۱۳ از ۴۸', isPaid: true }
-        ]
-      },
-      {
-        id: 'farzand', title: 'وام فرزند آوری (بانک ملت)', dueDay: 12, defaultAmount: 14625000, status: 'در حال پرداخت', totalCount: 48,
-        installments: [
-          { row: '1', dueDate: '1402/10/12', amount: 14285585, paidDate: '1402/10/12', desc: '', isPaid: true },
-          { row: '2', dueDate: '1402/11/12', amount: 15166000, paidDate: '1402/11/12', desc: '', isPaid: true },
-          { row: '35', dueDate: '1405/08/12', amount: 14625000, paidDate: '1405/08/12', desc: '۳۵ قسط پرداخت شده از ۴۸', isPaid: true }
-        ]
-      },
-      {
-        id: 'saderat', title: 'وام خانوادگی (بانک صادرات)', dueDay: 25, defaultAmount: 12000000, status: 'در حال پرداخت', totalCount: 78,
-        installments: [
-          { row: '53', dueDate: '1399/07/20', amount: 2500000, paidDate: '1399/07/28', desc: 'شروع ثبت در دفترچه', isPaid: true },
-          { row: '73', dueDate: '1405/08/25', amount: 12000000, paidDate: '1405/08/25', desc: '۷۳ قسط پرداخت شده از ۷۸', isPaid: true }
-        ]
-      },
-      {
-        id: 'madar', title: 'وام مادر (بانک کشاورزی)', dueDay: 25, defaultAmount: 3000000, status: 'در حال پرداخت', totalCount: 63,
-        installments: [
-          { row: '1', dueDate: '1400/04/20', amount: 1500000, paidDate: '1400/04/13', desc: '', isPaid: true },
-          { row: '63', dueDate: '1405/08/25', amount: 3000000, paidDate: '1405/08/25', desc: '۶۳ قسط ثبت‌شده', isPaid: true }
-        ]
-      },
-      {
-        id: 'keshavarzi', title: 'وام بانک کشاورزی', dueDay: 6, defaultAmount: 18076198, status: 'تسویه شده', totalCount: 36,
-        installments: [
-          { row: '1', dueDate: '1400/10/06', amount: 18071974, paidDate: '1400/10/07', desc: '', isPaid: true },
-          { row: '36', dueDate: '1403/09/06', amount: 18076198, paidDate: '1403/09/06', desc: 'تسویه کامل ۳۶ قسط', isPaid: true }
-        ]
-      },
-      {
-        id: 'mostajerin', title: 'وام مستاجرین (بانک ملت)', dueDay: 19, defaultAmount: 8303000, status: 'تسویه شده', totalCount: 36,
-        installments: [
-          { row: '1', dueDate: '1400/09/19', amount: 8303000, paidDate: '1400/09/19', desc: '', isPaid: true },
-          { row: '36', dueDate: '1403/08/19', amount: 8303000, paidDate: '1403/08/19', desc: 'تسویه کامل', isPaid: true }
-        ]
-      },
-      {
-        id: 'maskan', title: 'وام مسکن', dueDay: 20, defaultAmount: 2117080, status: 'تسویه شده', totalCount: 40,
-        installments: [
-          { row: '80', dueDate: '1400/04/20', amount: 2117000, paidDate: '1400/04/15', desc: 'شماره کارت: 6280-2370-7096-1640', isPaid: true }
-        ]
-      },
-      {
-        id: 'tejarat_gholamreza', title: 'وام مسکن غلامرضا (تجارت)', dueDay: 21, defaultAmount: 1200000, status: 'تسویه شده', totalCount: 40,
-        installments: [
-          { row: '98', dueDate: '1400/06/21', amount: 1200000, paidDate: '1400/06/23', desc: 'تسویه شده', isPaid: true }
-        ]
-      }
-    ];
-
-    let loans = JSON.parse(localStorage.getItem('farshad_loans_v1')) || INITIAL_LOANS;
-    let activeLoanId = loans[0].id;
-    let statusFilter = 'all';
-    let currentReceiptData = null;
-    let currentReceiptName = '';
-
-    function saveState() {
-      localStorage.setItem('farshad_loans_v1', JSON.stringify(loans));
-    }
-
-    function formatMoney(num) {
-      return Number(num || 0).toLocaleString('fa-IR') + ' ریال';
-    }
-
-    function renderKPIs() {
-      const activeLoans = loans.filter(l => l.status === 'در حال پرداخت');
-      const monthlyCommitment = activeLoans.reduce((sum, l) => sum + Number(l.defaultAmount || 0), 0);
-      const totalPaidAll = loans.reduce((sum, l) => sum + l.installments.filter(i => i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0), 0);
-      const receiptsCount = loans.reduce((sum, l) => sum + l.installments.filter(i => i.receiptData).length, 0);
-
-      document.getElementById('kpiContainer').innerHTML = `
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div class="text-xs text-slate-500 font-medium">تعهد اقساط ماهانه (وام‌های فعال)</div>
-          <div class="text-xl font-extrabold text-orange-600 mt-1">${formatMoney(monthlyCommitment)}</div>
-          <div class="text-[11px] text-slate-400 mt-1">مجموع ${activeLoans.length} وام در حال پرداخت</div>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div class="text-xs text-slate-500 font-medium">مجموع مبالغ ثبت‌شده پرداختی</div>
-          <div class="text-xl font-extrabold text-emerald-600 mt-1">${formatMoney(totalPaidAll)}</div>
-          <div class="text-[11px] text-slate-400 mt-1">در کل ${loans.length} حساب بانکی</div>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div class="text-xs text-slate-500 font-medium">وضعیت پرونده وام‌ها</div>
-          <div class="text-xl font-extrabold text-teal-700 mt-1">${activeLoans.length} فعال / ${loans.length - activeLoans.length} تسویه</div>
-          <div class="text-[11px] text-slate-400 mt-1">تفکیک بر اساس دفترچه اقساط</div>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div class="text-xs text-slate-500 font-medium">فیش‌های واریزی پیوست‌شده</div>
-          <div class="text-xl font-extrabold text-slate-800 mt-1">${receiptsCount.toLocaleString('fa-IR')} فیش</div>
-          <div class="text-[11px] text-slate-400 mt-1">قابل مشاهده و آرشیو در جدول</div>
-        </div>
-      `;
-    }
-
-    function setFilterStatus(st) {
-      statusFilter = st;
-      ['all', 'active', 'settled'].forEach(k => {
-        const btn = document.getElementById('filter-' + k);
-        btn.className = k === st
-          ? 'px-3 py-1 rounded-lg bg-teal-600 text-white font-medium'
-          : 'px-3 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200';
-      });
-      renderTabs();
-    }
-
-    function renderTabs() {
-      const filtered = loans.filter(l => {
-        if (statusFilter === 'active') return l.status === 'در حال پرداخت';
-        if (statusFilter === 'settled') return l.status !== 'در حال پرداخت';
-        return true;
-      });
-      if (!filtered.some(l => l.id === activeLoanId) && filtered.length > 0) {
-        activeLoanId = filtered[0].id;
-      }
-
-      document.getElementById('loanTabs').innerHTML = filtered.map(loan => {
-        const isSelected = loan.id === activeLoanId;
-        return `
-          <button onclick="selectLoan('${loan.id}')"
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 border ${isSelected ? 'tab-active border-transparent' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">
-            <span>${loan.title}</span>
-            <span class="px-1.5 py-0.5 rounded-md text-[10px] ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}">
-              روز ${loan.dueDay}
-            </span>
-          </button>
-        `;
-      }).join('');
-      renderActiveLoan();
-    }
-
-    function selectLoan(id) {
-      activeLoanId = id;
-      renderTabs();
-    }
-
-    function renderActiveLoan() {
-      const loan = loans.find(l => l.id === activeLoanId);
-      if (!loan) return;
-
-      document.getElementById('activeLoanTitle').textContent = loan.title;
-      const badge = document.getElementById('activeLoanBadge');
-      badge.textContent = loan.status;
-      badge.className = loan.status === 'در حال پرداخت'
-        ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700'
-        : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
-
-      document.getElementById('activeLoanMeta').textContent =
-        `سررسید: ${loan.dueDay} هر ماه | مبلغ قسط پایه: ${formatMoney(loan.defaultAmount)} | تعداد کل اقساط: ${loan.totalCount || loan.installments.length}`;
-
-      const paidItems = loan.installments.filter(i => i.isPaid);
-      const paidSum = paidItems.reduce((s, i) => s + Number(i.amount || 0), 0);
-      const totalCount = loan.totalCount || loan.installments.length;
-      const paidCount = Math.max(paidItems.length, ...paidItems.map(i => parseInt(i.row) || 0).filter(n => n <= totalCount), 0);
-      const pct = Math.min(100, Math.round((paidCount / totalCount) * 100));
-      const remainSum = Math.max(0, (totalCount - paidCount) * loan.defaultAmount);
-
-      document.getElementById('progressText').textContent = `${pct}% (${paidCount} از ${totalCount} قسط)`;
-      document.getElementById('progressBar').style.width = pct + '%';
-      document.getElementById('loanPaidSum').textContent = formatMoney(paidSum);
-      document.getElementById('loanRemainSum').textContent = loan.status === 'تسویه شده' ? '۰ ریال' : formatMoney(remainSum);
-
-      const tbody = document.getElementById('installmentsTableBody');
-      tbody.innerHTML = loan.installments.map((inst, idx) => `
-        <tr class="hover:bg-slate-50/80 transition">
-          <td class="py-3 px-4 font-bold text-slate-700">${inst.row}</td>
-          <td class="py-3 px-4 font-mono text-xs">${inst.dueDate || '-'}</td>
-          <td class="py-3 px-4 font-bold text-slate-800">${formatMoney(inst.amount)}</td>
-          <td class="py-3 px-4 font-mono text-xs text-slate-600">${inst.paidDate || '-'}</td>
-          <td class="py-3 px-4">
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${inst.isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
-              ${inst.isPaid ? 'پرداخت شده' : 'در انتظار'}
-            </span>
-          </td>
-          <td class="py-3 px-4">
-            ${inst.receiptData
-              ? `<button onclick="viewReceipt(${idx})" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-bold border border-teal-200">مشاهده فیش</button>`
-              : `<button onclick="openInstallmentModal(${idx})" class="text-xs text-orange-600 hover:underline">+ آپلود فیش</button>`
-            }
-          </td>
-          <td class="py-3 px-4 text-xs text-slate-500 max-w-xs truncate">${inst.desc || '-'}</td>
-          <td class="py-3 px-4 text-center space-x-2 space-x-reverse">
-            <button onclick="openInstallmentModal(${idx})" class="text-xs text-blue-600 hover:underline font-medium">ویرایش</button>
-            <button onclick="deleteInstallment(${idx})" class="text-xs text-rose-500 hover:underline">حذف</button>
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    function openInstallmentModal(index = -1) {
-      const loan = loans.find(l => l.id === activeLoanId);
-      document.getElementById('editIndex').value = index;
-      currentReceiptData = null;
-      currentReceiptName = '';
-      document.getElementById('inpReceipt').value = '';
-
-      if (index >= 0) {
-        const item = loan.installments[index];
-        document.getElementById('modalTitle').textContent = 'ویرایش قسط شماره ' + item.row;
-        document.getElementById('inpRow').value = item.row;
-        document.getElementById('inpDueDate').value = item.dueDate;
-        document.getElementById('inpAmount').value = item.amount;
-        document.getElementById('inpPaidDate').value = item.paidDate;
-        document.getElementById('inpIsPaid').checked = item.isPaid;
-        document.getElementById('inpDesc').value = item.desc || '';
-        if (item.receiptData) {
-          currentReceiptData = item.receiptData;
-          currentReceiptName = item.receiptName || 'فیش پیوست‌شده';
-          showReceiptPreview(currentReceiptName);
+      d2j(jdn) {
+        let gy = this.d2g(jdn).gy;
+        let jy = gy - 621;
+        let r = this.jalCal(jy);
+        let jdn1f = this.g2d(gy, 3, r.march);
+        let k = jdn - jdn1f;
+        let jm, jd;
+        if (k >= 0) {
+          if (k <= 185) {
+            jm = 1 + this.div(k, 31);
+            jd = this.mod(k, 31) + 1;
+            return { jy, jm, jd };
+          } else {
+            k -= 186;
+          }
         } else {
-          hideReceiptPreview();
+          jy -= 1;
+          k += 179;
+          if (r.leap === 1) k += 1;
         }
-      } else {
-        const nextNum = loan.installments.length + 1;
-        document.getElementById('modalTitle').textContent = 'ثبت پرداختی جدید برای ' + loan.title;
-        document.getElementById('inpRow').value = nextNum;
-        document.getElementById('inpDueDate').value = `1405/09/${String(loan.dueDay).padStart(2, '0')}`;
-        document.getElementById('inpAmount').value = loan.defaultAmount;
-        document.getElementById('inpPaidDate').value = `1405/09/${String(loan.dueDay).padStart(2, '0')}`;
-        document.getElementById('inpIsPaid').checked = true;
-        document.getElementById('inpDesc').value = '';
-        hideReceiptPreview();
+        jm = 7 + this.div(k, 30);
+        jd = this.mod(k, 30) + 1;
+        return { jy, jm, jd };
+      },
+      d2g(jdn) {
+        let j = 4 * jdn + 139361631;
+        j = j + this.div(this.div(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+        let i = this.div(this.mod(j, 1461), 4) * 5 + 308;
+        let gd = this.div(this.mod(i, 153), 5) + 1;
+        let gm = this.mod(this.div(i, 153), 12) + 1;
+        let gy = this.div(j, 1461) - 100100 + this.div(8 - gm, 6);
+        return { gy, gm, gd };
+      },
+      jalCal(jy) {
+        const breaks = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+        let bl = breaks.length, gy = jy + 621, leapJ = -14, jp = breaks[0], jm, jump, leap, leapG, march, n, i;
+        for (i = 1; i < bl; i += 1) {
+          jm = breaks[i];
+          jump = jm - jp;
+          if (jy < jm) break;
+          leapJ = leapJ + this.div(jump, 33) * 8 + this.div(this.mod(jump, 33), 4);
+          jp = jm;
+        }
+        n = jy - jp;
+        leapJ = leapJ + this.div(n, 33) * 8 + this.div(this.mod(n, 33) + 3, 4);
+        if (this.mod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+        leapG = this.div(gy, 4) - this.div((this.div(gy, 100) + 1) * 3, 4) - 150;
+        march = 20 + leapJ - leapG;
+        if (jump - n < 6) n = n - jump + this.div(jump + 4, 33) * 33;
+        leap = this.mod(this.mod(n + 1, 33) - 1, 4);
+        if (leap === -1) leap = 4;
+        return { leap, gy, march };
+      },
+      j2d(jy, jm, jd) {
+        let r = this.jalCal(jy);
+        return this.g2d(r.gy, 3, r.march) + (jm - 1) * 31 - this.div(jm, 7) * (jm - 7) + jd - 1;
+      },
+      div(a, b) { return ~~(a / b); },
+      mod(a, b) { return a - ~~(a / b) * b; },
+
+      // تاریخ شمسی امروز به فرمت YYYY/MM/DD
+      getTodayJalali() {
+        const now = new Date();
+        const jdn = this.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        const j = this.d2j(jdn);
+        return `${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}`;
+      },
+      getTodayJdn() {
+        const now = new Date();
+        return this.g2d(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      },
+      // تبدیل رشته تاریخ شمسی به JDN برای محاسبه اختلاف روزها
+      parseJalaliToJdn(str) {
+        if (!str || typeof str !== 'string') return null;
+        const clean = str.replace(/\./g, '').trim().split('\n')[0];
+        const parts = clean.split('/');
+        if (parts.length !== 3) return null;
+        const jy = parseInt(parts[0], 10);
+        const jm = parseInt(parts[1], 10);
+        const jd = parseInt(parts[2], 10);
+        if (isNaN(jy) || isNaN(jm) || isNaN(jd) || jy < 1300 || jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+        return this.j2d(jy, jm, jd);
+      },
+      // اختلاف روز بین تاریخ سررسید و امروز (مثبت = آینده، منفی = گذشته)
+      diffDaysFromToday(jalaliDateStr) {
+        const targetJdn = this.parseJalaliToJdn(jalaliDateStr);
+        if (!targetJdn) return null;
+        return targetJdn - this.getTodayJdn();
+      },
+      // تولید تاریخ ماه بعد شمسی
+      addMonthsJalali(startJalali, monthsToAdd, fixedDay) {
+        const clean = startJalali.replace(/\./g, '').trim();
+        const parts = clean.split('/');
+        if (parts.length !== 3) return startJalali;
+        let jy = parseInt(parts[0], 10);
+        let jm = parseInt(parts[1], 10) + monthsToAdd;
+        let jd = fixedDay ? parseInt(fixedDay, 10) : parseInt(parts[2], 10);
+        while (jm > 12) {
+          jm -= 12;
+          jy += 1;
+        }
+        if (jm > 6 && jd > 30) jd = 30;
+        if (jm === 12 && jd > 29) jd = 29;
+        return `${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`;
       }
-      document.getElementById('installmentModal').classList.remove('hidden');
-      document.getElementById('installmentModal').classList.add('flex');
+    };
+
+    // =========================================================================
+    // ۲. داده‌های اولیه واقعی استخراج‌شده از فایل اکسل Paying.xlsx (۱۱ پرونده وام)
+    // =========================================================================
+    function buildInitialExcelLoans() {
+      // تابع کمکی برای تولید اقساط پرداخت‌شده دقیق مطابق فایل اکسل کاربر
+      const makeRows = (rowsData) => rowsData.map((r, idx) => ({
+        id: `inst_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${idx}`,
+        row: String(r[0]),
+        dueDate: r[1],
+        amount: Number(r[2]) || 0,
+        paidDate: r[3] || '',
+        status: r[4] || (r[3] ? 'paid' : 'unpaid'),
+        notes: r[5] || '',
+        receiptImage: '',
+        receiptName: ''
+      }));
+
+      return [
+        {
+          id: "mostajerin",
+          shortName: "مستاجرین",
+          name: "وام مستاجرین بانک ملت",
+          bankName: "بانک ملت",
+          startDate: "1400/09/19",
+          endDate: "1406/08/19",
+          dueDay: "19",
+          baseAmount: 8303000,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [1,"1400/09/19",8303000,"1400/09/19","paid",""],
+            [2,"1400/10/19",8303000,"1400/10/19","paid",""],
+            [3,"1400/11/19",8303000,"1400/11/19","paid",""],
+            [4,"1400/12/19",8303000,"1400/12/19","paid",""],
+            [5,"1401/01/19",8303000,"1401/01/19","paid",""],
+            [6,"1401/02/19",8308460,"1401/02/20","paid",""],
+            [7,"1401/03/19",8324839,"1401/03/23","paid",""],
+            [8,"1401/04/19",8313920,"1401/04/21","paid",""],
+            [9,"1401/05/19",8303000,"1401/06/08","paid",""],
+            [10,"1401/06/19",8400000,"1401/06/21","paid",""],
+            [11,"1401/07/19",8303000,"1401/07/19","paid",""],
+            [13,"1401/09/19",8303000,"1401/09/19","paid",""],
+            [14,"1401/10/19",8303000,"1401/10/19","paid",""],
+            [15,"1401/11/19",8174360,"1401/12/08","paid",""],
+            [16,"1401/12/19",8373975,"1402/01/03","paid",""],
+            [17,"1402/01/19",8439489,"1402/02/13","paid",""],
+            [18,"1402/02/19",8384894,"1402/03/03","paid",""],
+            [19,"1402/03/19",8303000,"1402/03/19","paid",""],
+            [20,"1402/04/19",8303000,"1402/03/25","paid",""],
+            [21,"1402/05/19",8303000,"1402/05/30","paid",""],
+            [22,"1402/06/19",8369340,"1402/06/20","paid",""],
+            [23,"1402/07/19",8303000,"1402/07/19","paid",""],
+            [24,"1402/08/19",8357596,"1402/08/29","paid",""],
+            [25,"1402/09/19",8303000,"1402/09/19","paid",""],
+            [26,"1402/10/19",8324839,"1402/10/23","paid",""],
+            [27,"1402/11/19",8303000,"1402/11/19","paid",""],
+            [28,"1402/12/19",8303000,"1402/12/19","paid",""],
+            [29,"1403/01/19",8303000,"1403/01/19","paid",""],
+            [30,"1403/02/19",8303000,"1403/02/19","paid",""],
+            [31,"1403/03/19",8303000,"1403/03/19","paid",""],
+            [32,"1403/04/19",8303000,"1403/04/19","paid",""],
+            [33,"1403/05/19",8303000,"1403/05/19","paid",""],
+            [34,"1403/06/19",8303000,"1403/06/19","paid",""],
+            [35,"1403/07/19",8303000,"1403/07/19","paid",""],
+            [36,"1406/08/19",8303000,"1403/08/19","paid","پایان"]
+          ])
+        },
+        {
+          id: "farzand_avari",
+          shortName: "فرزند آوری",
+          name: "وام فرزند آوری بانک ملت",
+          bankName: "بانک ملت",
+          startDate: "1402/10/12",
+          endDate: "1406/09/12",
+          dueDay: "12",
+          baseAmount: 15166000,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [1,"1402/10/12",14285585,"1402/10/12","paid",""],
+            [2,"1402/11/12",15166000,"1402/11/12","paid",""],
+            [3,"1402/12/12",15166000,"1402/12/12","paid",""],
+            [4,"1403/01/12",14632266,"1403/01/16","paid",""],
+            [5,"1403/02/12",14625000,"1403/02/12","paid",""],
+            [6,"1403/03/12",14625000,"1403/03/12","paid",""],
+            [7,"1403/04/12",14625000,"1403/04/12","paid",""],
+            [8,"1403/05/12",14625000,"1403/05/12","paid",""],
+            [9,"1403/06/12",14625000,"1403/06/12","paid",""],
+            [10,"1403/07/12",14625000,"1403/07/12","paid",""],
+            [11,"1403/08/12",14625000,"1403/08/12","paid",""],
+            [12,"1403/09/12",14625000,"1403/09/12","paid",""],
+            [13,"1403/10/12",14625000,"1403/10/12","paid",""],
+            [14,"1403/11/12",14625000,"1403/11/12","paid",""],
+            [15,"1403/12/12",14625000,"1403/12/12","paid",""],
+            [16,"1404/01/12",14125000,"1404/01/12","paid",""],
+            [17,"1404/02/12",14125000,"1404/02/12","paid",""],
+            [18,"1404/03/12",14125000,"1404/03/12","paid",""],
+            [19,"1404/04/12",14125000,"1404/04/12","paid",""],
+            [20,"1404/05/12",14125000,"1404/05/12","paid",""],
+            [21,"1404/06/12",14125000,"1404/06/12","paid",""],
+            [22,"1404/07/12",14130973,"1404/07/14","paid",""],
+            [23,"1404/08/12",14125000,"1404/08/12","paid",""],
+            [24,"1404/09/12",14126186,"1404/09/14","paid",""],
+            [25,"1404/10/12",14125000,"1404/10/12","paid",""],
+            [26,"1404/11/12",14131331,"1404/11/12","paid",""],
+            [27,"1404/12/12",14159228,"1404/12/22","paid",""],
+            [28,"1405/01/12",13625000,"1405/01/12","paid",""],
+            [29,"1405/02/12",13625000,"1405/02/12","paid",""],
+            [30,"1405/03/12",13625000,"1405/03/12","paid",""],
+            [31,"1405/04/12",13625000,"1405/04/12","paid",""],
+            [32,"1405/05/12",13625000,"1405/05/12","paid",""],
+            [33,"1405/06/12",13627059,"1405/06/12","paid",""],
+            [34,"1405/07/12",13625000,"1405/07/12","paid",""],
+            [35,"1405/08/12",13625000,"1405/08/12","paid",""],
+            [48,"1406/09/12",15166000,"","unpaid","آخرین قسط"]
+          ])
+        },
+        {
+          id: "tajhizat",
+          shortName: "خرید تجهیزات",
+          name: "خرید تجهیزات بانک ملت (شرکت)",
+          bankName: "بانک ملت",
+          startDate: "1402/12/28",
+          endDate: "1406/11/28",
+          dueDay: "28",
+          baseAmount: 50471000,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "شرکت",
+          installments: makeRows([
+            [1,"1402/12/28",51397344,"1403/01/16","paid",""],
+            [2,"1403/01/28",50471000,"1403/01/28","paid",""],
+            [3,"1403/02/28",50471000,"1403/02/28","paid",""],
+            [4,"1403/03/28",50471000,"1403/03/28","paid",""],
+            [5,"1403/04/28",50471000,"1403/04/28","paid",""],
+            [6,"1403/05/28",50471000,"1403/05/28","paid",""],
+            [7,"1403/06/28",50515249,"1403/06/30","paid",""],
+            [8,"1403/07/28",50471000,"1403/07/28","paid",""],
+            [9,"1403/08/28",50471000,"1403/08/28","paid",""],
+            [10,"1403/09/28",50471000,"1403/09/28","paid",""],
+            [11,"1403/10/28",50471000,"1403/10/28","paid",""],
+            [12,"1403/11/28",50471000,"1403/11/28","paid",""],
+            [13,"1403/12/28",50471000,"1403/12/28","paid",""],
+            [14,"1404/01/28",50471000,"1404/01/28","paid",""],
+            [15,"1404/02/28",50471000,"1404/02/28","paid",""],
+            [16,"1404/03/28",50471000,"1404/03/28","paid",""],
+            [17,"1404/04/28",50471000,"1404/04/28","paid",""],
+            [18,"1404/05/28",50471000,"1404/05/28","paid",""],
+            [19,"1404/06/28",50471000,"1404/06/28","paid",""],
+            [20,"1404/07/28",50471000,"1404/07/28","paid",""],
+            [21,"1404/08/28",50488237,"1404/08/30","paid",""],
+            [22,"1404/09/28",50471000,"1404/09/28","paid",""],
+            [23,"1404/10/28",50471000,"1404/10/28","paid",""],
+            [24,"1404/11/28",50471000,"1404/11/28","paid",""],
+            [25,"1404/12/28",50581458,"1405/01/04","paid",""],
+            [26,"1405/01/28",50471000,"1405/01/28","paid",""],
+            [27,"1405/02/28",50492532,"1405/02/28","paid",""],
+            [28,"1405/03/28",50624454,"1405/03/28","paid",""],
+            [29,"1405/04/28",50471733,"1405/04/29","paid",""],
+            [30,"1405/05/28",50496369,"1405/05/28","paid",""],
+            [31,"1405/06/28",50471000,"1405/06/28","paid",""],
+            [32,"1405/07/28",50527531,"1405/08/01","paid",""],
+            [33,"1405/08/28",50471000,"1405/08/28","paid",""],
+            [48,"1406/11/28",50471000,"","unpaid","آخرین قسط"]
+          ])
+        },
+        {
+          id: "saderat",
+          shortName: "صادرات",
+          name: "اقساط مربوط به بانک صادرات",
+          bankName: "بانک صادرات",
+          startDate: "1399/07/20",
+          endDate: "1405/07/20",
+          dueDay: "20",
+          baseAmount: 12000000,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [53,"1399/07/20",2500000,"1399/07/28","paid","قسط اول وام"],
+            [54,"1399/08/20",2500000,"1399/08/29","paid",""],
+            [55,"1399/09/20",2500000,"1399/10/17","paid",""],
+            [56,"1399/10/20",500000,"1399/11/16","paid",""],
+            [57,"1399/11/20",2500000,"1399/12/09","paid",""],
+            [58,"1399/12/20",2500000,"1400/01/16","paid",""],
+            [59,"1400/01/20",2500000,"1400/02/20","paid",""],
+            [60,"1400/02/20",2500000,"1400/02/20","paid","از این ماه به بعد آورده ماهی 100 تومن می باشد"],
+            [61,"1400/03/20",3500000,"1400/03/20","paid",""],
+            [62,"1400/04/20",3000000,"1400/05/04","paid",""],
+            [63,"1400/05/20",3000000,"1400/06/22","paid",""],
+            [64,"1400/06/20",3000000,"1400/07/29","paid",""],
+            [65,"1400/07/20",3000000,"1400/08/25","paid",""],
+            [66,"1400/08/20",3000000,"1400/09/16","paid",""],
+            [67,"1400/09/20",3000000,"1400/10/18","paid",""],
+            [68,"1400/10/20",3000000,"1400/12/12","paid",""],
+            [69,"1400/11/20",3000000,"1400/12/21","paid",""],
+            [70,"1400/12/20",3000000,"1401/01/18","paid",""],
+            [71,"1401/01/20",3000000,"1401/02/19","paid",""],
+            [72,"1401/02/20",3000000,"1401/03/23","paid",""],
+            [73,"1401/03/20",3000000,"1401/04/20","paid","اتمام وام"],
+            [74,"1401/04/20",1000000,"1401/06/16","paid",""],
+            [75,"1401/05/20",1000000,"1401/06/16","paid",""],
+            [76,"1401/06/20",1000000,"1401/06/16","paid",""],
+            [77,"1401/07/20",1000000,"1401/08/29","paid","بانک مهر ایران"],
+            [78,"1401/08/20",1000000,"1401/08/29","paid","شروع وام مبلغ 312500 در ماه"],
+            [79,"1401/09/20",7250000,"1401/10/09","paid","مبلغ 312500 از ماه آبان واریز شده است"],
+            [80,"1401/10/20",4125000,"1401/11/06","paid","مهر ایران"],
+            [81,"1401/11/20",4125000,"1401/12/08","paid","بانک سپه"],
+            [82,"1401/12/20",4125000,"1402/02/01","paid","بانک سپه"],
+            [83,"1402/01/20",4125000,"1402/02/01","paid","بانک سپه"],
+            [84,"1402/02/20",4125000,"1402/04/14","paid","بانک قرض الحسنه مهر ایران"],
+            [85,"1402/03/20",4125000,"1402/04/14","paid","بانک قرض الحسنه مهر ایران"],
+            [86,"1402/04/20",4125000,"1402/06/20","paid","بانک سپه"],
+            [87,"1402/05/20",4125000,"1402/06/20","paid","بانک سپه"],
+            [88,"1402/06/20",4125000,"1402/07/29","paid","بانک سپه"],
+            [89,"1402/07/20",4125000,"1402/07/29","paid","بانک سپه"],
+            [90,"1402/08/20",4125000,"1402/09/28","paid","بانک سپه"],
+            [91,"1402/09/20",4125000,"1402/09/28","paid","بانک سپه"],
+            [92,"1402/10/20",4125000,"1402/10/23","paid","بانک سپه"],
+            [93,"1402/11/20",4125000,"1402/11/27","paid","انتهای وام 5میلیونی"],
+            [94,"1402/12/20",1000000,"1403/01/29","paid",""],
+            [95,"1403/01/20",1000000,"1403/01/29","paid",""],
+            [96,"1403/02/20",1000000,"1403/05/29","paid",""],
+            [97,"1403/03/20",1000000,"1403/05/29","paid",""],
+            [98,"1403/04/20",1000000,"1403/05/29","paid",""],
+            [99,"1403/05/20",1000000,"1403/05/29","paid",""],
+            [100,"1403/06/20",1000000,"1403/09/02","paid",""],
+            [101,"1403/07/20",1000000,"1403/09/02","paid",""],
+            [102,"1403/08/20",1000000,"1403/09/02","paid",""],
+            [103,"1403/09/20",9340000,"1403/09/27","paid","شروع وام 10 میلیون تومنی"],
+            [104,"1403/10/20",9340000,"1403/10/30","paid",""],
+            [105,"1403/11/20",9340000,"1403/10/21","paid",""],
+            [106,"1403/12/20",9340000,"1403/12/29","paid",""],
+            [107,"1404/01/20",9340000,"1404/01/20","paid",""],
+            [108,"1404/02/20",9340000,"1404/03/03","paid",""],
+            [109,"1404/03/20",9340000,"1404/04/24","paid",""],
+            [110,"1404/04/20",9340000,"1404/04/24","paid",""],
+            [111,"1404/05/20",9340000,"1404/05/30","paid",""],
+            [112,"1404/06/20",9340000,"1404/08/12","paid",""],
+            [113,"1404/07/20",9340000,"1404/08/12","paid",""],
+            [114,"1404/08/20",9340000,"1404/09/13","paid","انتهای وام 10 میلیون تومنی"],
+            [115,"1404/09/20",6000000,"1404/10/09","paid","قرار شد به مدت سه ماه مبلغ 500 تومن اضافه واریز کنیم"],
+            [116,"1404/10/20",6000000,"1404/11/02","paid","ماه دوم 500 تومن"],
+            [117,"1404/11/20",6000000,"1404/12/04","paid","ماه سوم 500 تومن"],
+            [118,"1404/12/20",1000000,"1405/01/28","paid",""],
+            [119,"1405/01/20",12000000,"1405/01/28","paid","شروع وام"],
+            [120,"1405/02/20",12000000,"1405/03/01","paid",""],
+            [121,"1405/03/20",12000000,"1405/04/29","paid",""],
+            [122,"1405/04/20",12000000,"1405/04/29","paid",""],
+            [123,"1405/05/20",12000000,"1405/06/04","paid",""],
+            [124,"1405/06/20",12000000,"1405/06/21","paid",""],
+            [125,"1405/07/20",12000000,"1405/08/02","paid",""]
+          ])
+        },
+        {
+          id: "mehr_iran",
+          shortName: "مهر ایران",
+          name: "وام فوری بانک مهر ایران",
+          bankName: "بانک قرض‌الحسنه مهر ایران",
+          startDate: "1404/08/09",
+          endDate: "1407/03/09",
+          dueDay: "09",
+          baseAmount: 16900000,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [1,"1404/08/09",9800000,"1404/08/09","paid",""],
+            [2,"1404/09/09",16900000,"1404/09/09","paid",""],
+            [3,"1404/10/09",16900000,"1404/10/09","paid",""],
+            [4,"1404/11/09",16900000,"1404/11/09","paid",""],
+            [5,"1404/12/09",16900000,"1404/12/09","paid",""],
+            [6,"1405/01/09",16900000,"1405/01/09","paid",""],
+            [7,"1405/02/09",16900000,"1405/02/09","paid",""],
+            [8,"1405/03/09",16900000,"1405/03/09","paid",""],
+            [9,"1405/04/09",16900000,"1405/04/09","paid",""],
+            [10,"1405/05/09",16900000,"1405/05/09","paid",""],
+            [11,"1405/06/09",16900000,"1405/06/09","paid",""],
+            [12,"1405/07/09",16900000,"1405/07/09","paid",""],
+            [13,"1405/08/09",6082000,"1405/08/09","paid",""],
+            [32,"1407/03/09",16900000,"","unpaid","آخرین قسط"],
+            [48,"1406/09/12",16900000,"","unpaid","آخرین قسط"]
+          ])
+        },
+        {
+          id: "bank_melli",
+          shortName: "بانک ملی",
+          name: "وام بانک ملی",
+          bankName: "بانک ملی ایران",
+          startDate: "1404/04/04",
+          endDate: "1407/03/09",
+          dueDay: "04",
+          baseAmount: 112143807,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [1,"1404/04/04",49343275,"1405/04/29","paid",""],
+            [2,"1404/05/04",112410331,"1404/05/07","paid",""],
+            [3,"1404/06/04",112143807,"1404/06/04","paid",""],
+            [4,"1404/07/04",112143807,"1404/07/04","paid",""],
+            [5,"1404/08/04",112143807,"1404/08/04","paid",""],
+            [6,"1404/09/04",112143807,"1404/09/04","paid",""],
+            [32,"1407/03/09",112143807,"","unpaid","آخرین قسط"],
+            [48,"1406/09/12",112143807,"","unpaid","آخرین قسط"]
+          ])
+        },
+        {
+          id: "bank_tejarat_new",
+          shortName: "بانک تجارت",
+          name: "وام بانک تجارت",
+          bankName: "بانک تجارت",
+          startDate: "1404/04/18",
+          endDate: "1407/03/09",
+          dueDay: "18",
+          baseAmount: 37742467,
+          iban: "IR380180000000377813270576",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [1,"1404/04/18",37742467,"1405/04/18","paid",""],
+            [2,"1405/05/18",37742467,"1405/05/18","paid",""],
+            [3,"1405/06/18",37742467,"1405/06/18","paid",""],
+            [4,"1405/07/18",38110335,"1405/08/04","paid",""],
+            [5,"1405/08/18",37990216,"1405/08/28","paid",""],
+            [32,"1407/03/09",37742467,"","unpaid","آخرین قسط"],
+            [48,"1406/09/12",37742467,"","unpaid","آخرین قسط"]
+          ])
+        },
+        {
+          id: "maskan",
+          shortName: "مسکن",
+          name: "اقساط مربوط به بانک مسکن",
+          bankName: "بانک مسکن",
+          startDate: "1400/04/20",
+          endDate: "1403/06/20",
+          dueDay: "20",
+          baseAmount: 2117000,
+          iban: "",
+          cardNumber: "6280-2370-7096-1640",
+          accountNumber: "",
+          holderName: "اسداله جمشید کاکایی",
+          installments: makeRows([
+            [80,"1400/04/20",2117000,"1400/04/15","paid",""],
+            [81,"1400/05/20",2000000,"1400/05/04","paid",""],
+            [82,"1400/06/20",2500000,"1400/06/22","paid",""],
+            [83,"1400/07/20",2200000,"1400/07/29","paid",""],
+            [84,"1400/08/20",2200000,"1400/08/25","paid",""],
+            [85,"1400/09/20",2000000,"1400/09/16","paid",""],
+            [86,"1400/10/20",2100000,"1400/10/18","paid",""],
+            [87,"1400/11/20",2100000,"1400/12/12","paid",""],
+            [88,"1400/12/20",2117000,"1400/12/21","paid",""],
+            [89,"1401/01/20",2117000,"1401/01/18","paid",""],
+            [90,"1401/02/20",2000000,"1401/02/19","paid",""],
+            [91,"1401/03/20",2500000,"1401/03/23","paid",""],
+            [92,"1401/04/20",2200000,"1401/04/20","paid",""],
+            [93,"1401/05/20",2100000,"1401/05/19","paid",""],
+            [94,"1401/06/20",2500000,"1401/07/06","paid",""],
+            [95,"1401/07/20",2000000,"1401/08/06","paid",""],
+            [96,"1401/08/20",2117000,"1401/08/29","paid","بانک مهر ایران"],
+            [97,"1401/09/20",2100000,"1401/10/09","paid","بانک سپه"],
+            [98,"1401/10/20",2200000,"1401/11/06","paid","بانک مهر ایران"],
+            [99,"1401/11/20",2200000,"1401/12/08","paid","بانک سپه"],
+            [100,"1402/01/20",2200000,"1402/01/04","paid",""],
+            [101,"1402/01/20",3376423,"1402/02/13","paid","پیشخوان مجازی بانک سپه"],
+            [102,"1402/02/20",2117080,"1402/02/18","paid","پیشخوان مجازی بانک سپه"],
+            [103,"1402/03/20",2123848,"1402/04/14","paid","پیشخوان مجازی بانک سپه"],
+            [104,"1402/04/20",2118000,"1402/04/17","paid","پیشخوان مجازی بانک سپه"],
+            [105,"1402/05/20",2135736,"1402/05/30","paid","پیشخوان مجازی بانک سپه"],
+            [106,"1402/06/20",2117000,"1402/06/20","paid","پیشخوان مجازی بانک سپه"],
+            [107,"1402/07/20",2123264,"1402/07/29","paid","پیشخوان مجازی بانک سپه"],
+            [108,"1402/08/20",2121872,"1402/08/27","paid","پیشخوان مجازی بانک سپه"],
+            [109,"1402/09/20",2122568,"1402/09/28","paid","پیشخوان مجازی بانک سپه"],
+            [110,"1402/10/20",2119088,"1402/10/23","paid","پیشخوان مجازی بانک سپه"],
+            [111,"1402/11/20",2121872,"1402/11/27","paid","پیشخوان مجازی بانک سپه"],
+            [112,"1402/12/20",2117000,"1402/12/19","paid","پیشخوان مجازی بانک سپه"],
+            [113,"1403/01/20",2121858,"1403/01/27","paid","پیشخوان مجازی بانک سپه"],
+            [114,"1403/02/20",2117000,"1403/02/20","paid","پیشخوان مجازی بانک سپه"],
+            [115,"1403/03/20",2117000,"1403/02/19","paid","پیشخوان مجازی بانک سپه"],
+            [116,"1403/04/20",2117000,"1403/04/19","paid","پیشخوان مجازی بانک سپه"],
+            [117,"1403/05/20",2117000,"1403/05/19","paid","پیشخوان مجازی بانک سپه"],
+            [118,"1403/06/20",2117000,"1403/06/19","paid","پایان و تسویه کامل"]
+          ])
+        },
+        {
+          id: "keshavarzi",
+          shortName: "کشاورزی",
+          name: "اقساط مربوط به بانک کشاورزی",
+          bankName: "بانک کشاورزی",
+          startDate: "1400/10/06",
+          endDate: "1403/09/05",
+          dueDay: "06",
+          baseAmount: 18076198,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [1,"1400/10/06",18071974,"1400/10/07","paid",""],
+            [2,"1400/11/06",18076190,"1400/11/06","paid",""],
+            [3,"1400/12/06",18076190,"1400/12/06","paid",""],
+            [4,"1401/01/06",18076198,"1401/01/06","paid",""],
+            [5,"1401/02/06",18076198,"1401/02/07","paid",""],
+            [6,"1401/03/06",18076198,"1401/03/06","paid",""],
+            [7,"1401/04/06",18076198,"1401/04/06","paid",""],
+            [8,"1401/05/06",18076198,"1401/05/06","paid",""],
+            [9,"1401/06/06",18121155,"1401/06/11","paid",""],
+            [10,"1401/07/06",18076198,"1401/07/06","paid",""],
+            [11,"1401/08/06",18076198,"1401/08/06","paid",""],
+            [12,"1401/09/06",18076198,"1401/09/07","paid",""],
+            [13,"1401/10/06",18099506,"1401/10/09","paid",""],
+            [14,"1401/11/06",18076198,"1401/11/07","paid",""],
+            [15,"1401/12/06",18076565,"1401/12/08","paid",""],
+            [16,"1402/01/06",18099899,"1402/01/06","paid",""],
+            [17,"1402/02/06",18076198,"1402/02/06","paid",""],
+            [18,"1402/03/06",18076198,"1402/03/06","paid",""],
+            [19,"1402/04/06",18156647,"1402/04/14","paid",""],
+            [20,"1402/05/06",18087465,"1402/05/08","paid",""],
+            [21,"1402/06/06",18076198,"1402/06/07","paid",""],
+            [22,"1402/07/06",18144445,"1402/07/13","paid",""],
+            [23,"1402/08/06",18076198,"1402/08/06","paid",""],
+            [24,"1402/09/06",18076198,"1402/09/06","paid",""],
+            [25,"1402/10/06",18076198,"1402/10/06","paid",""],
+            [26,"1402/11/06",18076198,"1402/11/06","paid",""],
+            [27,"1402/12/06",18076198,"1402/12/06","paid",""],
+            [28,"1403/01/06",18182182,"1403/01/16","paid",""],
+            [29,"1403/02/06",18076198,"1403/02/06","paid",""],
+            [30,"1403/03/06",18076198,"1403/03/06","paid",""],
+            [31,"1403/04/06",18076198,"1403/04/06","paid",""],
+            [32,"1403/05/06",18076198,"1403/05/06","paid",""],
+            [33,"1403/06/06",18076198,"1403/06/06","paid",""],
+            [34,"1403/07/06",18076198,"1403/07/06","paid",""],
+            [35,"1403/08/06",18076198,"1403/08/06","paid",""],
+            [36,"1403/09/05",18088043,"1403/09/06","paid","پایان"]
+          ])
+        },
+        {
+          id: "tejarat_old",
+          shortName: "تجارت (قدیم)",
+          name: "اقساط مربوط به بانک تجارت",
+          bankName: "بانک تجارت",
+          startDate: "1400/06/21",
+          endDate: "1403/09/21",
+          dueDay: "21",
+          baseAmount: 1183382,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "",
+          installments: makeRows([
+            [98,"1400/06/21",1200000,"1400/06/23","paid",""],
+            [99,"1400/07/21",1200000,"1400/07/29","paid",""],
+            [100,"1400/08/21",1200000,"1400/08/26","paid",""],
+            [101,"1400/09/21",1200000,"1400/09/18","paid",""],
+            [102,"1400/10/21",1200000,"1400/10/20","paid",""],
+            [103,"1400/11/21",1200000,"1400/12/12","paid",""],
+            [104,"1400/12/21",1200000,"1400/12/12","paid",""],
+            [105,"1401/01/21",1200000,"1401/01/18","paid",""],
+            [106,"1401/02/21",1200000,"1401/02/19","paid",""],
+            [107,"1401/03/21",1200000,"1401/03/21","paid",""],
+            [108,"1401/04/21",1200000,"1401/04/20","paid",""],
+            [109,"1401/05/21",1200000,"1401/05/19","paid",""],
+            [110,"1401/06/21",1200000,"1401/07/06","paid",""],
+            [111,"1401/07/21",1200000,"1401/08/29","paid","بانک مهر ایران"],
+            [112,"1401/08/21",1200000,"1401/08/29","paid","بانک مهر ایران"],
+            [113,"1401/09/21",1200000,"1401/10/09","paid","بانک سپه"],
+            [114,"1401/10/21",1200000,"1401/11/06","paid","بانک مهر ایران"],
+            [115,"1401/11/21",1200000,"1401/12/08","paid","بانک سپه"],
+            [116,"1401/12/21",1200000,"1402/02/16","paid","بانک تجارت خودم"],
+            [117,"1402/01/21",1200000,"1402/02/18","paid","بانک تجارت خودم"],
+            [118,"1402/02/21",1200000,"1402/03/03","paid","توسط اسد"],
+            [119,"1402/03/21",1200000,"1402/04/14","paid","توسط اسد"],
+            [120,"1402/04/21",1200000,"1402/04/14","paid","توسط اسد"],
+            [121,"1402/05/21",1250000,"1402/06/13","paid","بانک تجارت خودم"],
+            [122,"1402/06/21",1200000,"1402/06/20","paid","بانک تجارت خودم"],
+            [123,"1402/07/21",1250000,"1402/08/06","paid","بانک تجارت خودم"],
+            [124,"1402/08/21",1250000,"1402/08/06","paid","بانک تجارت خودم"],
+            [125,"1402/09/21",1200000,"1402/08/28","paid","بانک تجارت خودم"],
+            [126,"1402/10/21",1200000,"1402/11/10","paid","بانک تجارت خودم"],
+            [127,"1402/11/21",1200000,"1402/11/10","paid","بانک تجارت خودم"],
+            [128,"1402/12/21",12000000,"1402/12/27","paid","تسویه حساب کامل"],
+            [129,"1403/01/21",1183382,"","unpaid",""],
+            [130,"1403/02/21",1183382,"","unpaid",""],
+            [131,"1403/03/21",1183382,"","unpaid",""],
+            [132,"1403/04/21",1183382,"","unpaid",""],
+            [133,"1403/05/21",1183382,"","unpaid",""],
+            [134,"1403/06/21",1183382,"","unpaid",""],
+            [135,"1403/07/21",1183382,"","unpaid",""],
+            [136,"1403/08/21",1183382,"","unpaid",""],
+            [137,"1403/09/21",1183382,"","unpaid","پایان"]
+          ])
+        },
+        {
+          id: "madar",
+          shortName: "مادر",
+          name: "اقساط مربوط به بانک کشاورزی (حساب مادر)",
+          bankName: "بانک کشاورزی",
+          startDate: "1400/04/20",
+          endDate: "1405/07/20",
+          dueDay: "20",
+          baseAmount: 30000000,
+          iban: "",
+          cardNumber: "",
+          accountNumber: "",
+          holderName: "حساب مادر",
+          installments: makeRows([
+            [1,"1400/04/20",1500000,"1400/04/13","paid",""],
+            [2,"1400/06/20",1000000,"1400/06/22","paid",""],
+            [3,"1400/07/20",1500000,"1400/12/06","paid",""],
+            [4,"1400/08/20",1500000,"1400/08/25","paid",""],
+            [5,"1400/09/20",1500000,"1400/09/16","paid",""],
+            [6,"1400/10/20",1500000,"1400/12/12","paid",""],
+            [7,"1400/11/20",1500000,"1400/12/12","paid",""],
+            [8,"1400/12/20",1600000,"1400/12/24","paid","بابت خرید قرص"],
+            [9,"1401/01/20",1500000,"1401/02/19","paid",""],
+            [10,"1401/02/20",1500000,"1401/03/23","paid",""],
+            [11,"1401/03/20",1500000,"1401/03/23","paid",""],
+            [12,"1401/04/20",2000000,"1401/04/20","paid",""],
+            [13,"1401/05/20",2000000,"1401/05/19","paid",""],
+            [14,"1401/06/20",2000000,"1401/07/06","paid",""],
+            [15,"1401/07/20",2000000,"1401/08/29","paid","بانک مهر ایران"],
+            [16,"1401/08/20",2000000,"1401/08/29","paid","بانک مهر ایران"],
+            [17,"1401/09/20",2000000,"1401/10/02","paid","پرداخت نقدی"],
+            [18,"1401/10/20",3000000,"1401/11/06","paid","بانک مهر ایران"],
+            [19,"1401/11/20",3000000,"1401/12/08","paid","بانک سپه"],
+            [20,"1401/12/20",3000000,"1402/02/01","paid","بانک سپه"],
+            [21,"1402/01/20",3000000,"1402/02/01","paid","بانک سپه"],
+            [22,"1402/02/20",2000000,"1402/04/08","paid","وجه دستی"],
+            [23,"1402/03/20",3000000,"1402/04/14","paid","مهر ایران"],
+            [24,"1402/04/20",3000000,"1402/04/14","paid","مهر ایران"],
+            [25,"1402/05/20",3000000,"1402/06/20","paid","بانک سپه"],
+            [26,"1402/06/20",3000000,"1402/06/20","paid","بانک سپه"],
+            [27,"1402/07/20",3000000,"1402/09/28","paid","بانک سپه"],
+            [28,"1402/08/20",3000000,"1402/09/28","paid","بانک سپه"],
+            [29,"1402/09/20",3000000,"1402/09/28","paid","بانک سپه"],
+            [30,"1402/10/20",3000000,"1402/11/27","paid","بانک سپه"],
+            [31,"1402/11/20",3000000,"1403/01/29","paid","بانک سپه"],
+            [32,"1402/12/20",3000000,"1403/01/29","paid","بانک سپه"],
+            [33,"1403/01/20",3000000,"1403/01/29","paid","بانک سپه"],
+            [34,"1403/02/20",3000000,"1403/03/31","paid","پرداخت نقدی"],
+            [35,"1403/03/20",3000000,"1403/03/20","paid","خرید ماساژور"],
+            [36,"1403/04/20",3000000,"1403/10/12","paid","واریز توسط دایی"],
+            [37,"1403/05/20",3000000,"1403/10/12","paid","واریز توسط دایی"],
+            [38,"1403/06/20",3000000,"1403/10/12","paid","واریز توسط دایی"],
+            [39,"1403/07/20",3000000,"1404/03/08","paid","خرید پشم بالش"],
+            [40,"1403/08/20",3000000,"1404/03/08","paid","خرید پشم بالش"],
+            [41,"1403/09/20",3000000,"1405/02/20","paid",""],
+            [42,"1403/10/20",3000000,"1405/02/20","paid",""],
+            [43,"1403/11/20",3000000,"1405/02/20","paid",""],
+            [44,"1403/12/20",3000000,"1405/02/20","paid",""],
+            [45,"1404/01/20",3000000,"1405/02/20","paid",""],
+            [46,"1404/02/20",3000000,"1405/02/20","paid",""],
+            [47,"1404/03/20",3000000,"1405/02/20","paid",""],
+            [48,"1404/04/20",3000000,"1405/02/20","paid",""],
+            [49,"1404/05/20",3000000,"1405/02/20","paid",""],
+            [50,"1404/06/20",3000000,"1405/02/20","paid",""],
+            [51,"1404/07/20",3000000,"1405/02/20","paid",""],
+            [52,"1404/08/20",3000000,"1405/02/20","paid",""],
+            [53,"1404/09/20",3000000,"1405/02/20","paid",""],
+            [54,"1404/10/20",3000000,"1405/02/20","paid",""],
+            [55,"1404/11/20",3000000,"1405/02/20","paid",""],
+            [56,"1404/12/20",3000000,"1405/02/20","paid",""],
+            [57,"1405/01/20",3000000,"1405/02/20","paid",""],
+            [58,"1405/02/20",10000000,"1405/04/24","paid",""],
+            [59,"1405/03/20",10000000,"1405/04/24","paid",""],
+            [60,"1405/04/20",10000000,"1405/04/24","paid",""],
+            [61,"1405/05/20",10000000,"1405/04/24","paid",""],
+            [62,"1405/06/20",10000000,"1405/04/24","paid",""],
+            [63,"1405/07/20",30000000,"1405/08/02","paid",""]
+          ])
+        }
+      ];
     }
 
-    function closeInstallmentModal() {
-      document.getElementById('installmentModal').classList.add('hidden');
-      document.getElementById('installmentModal').classList.remove('flex');
-    }
+    // =========================================================================
+    // ۳. مدیریت وضعیت برنامه (State)، Firebase Cloud و ذخیره‌سازی پشتیبان
+    // =========================================================================
+    class InstallmentManagerApp {
+      constructor() {
+        this.loans = [];
+        this.currentLoanId = null; // null = داشبورد اصلی، در غیر این صورت ID وام انتخاب شده
+        this.filterQuery = '';
+        this.statusFilter = 'all'; // all | active | completed
+        this.detailFilter = 'all'; // all | paid | unpaid | overdue
+        this.settings = {
+          alertDaysBefore: 5,
+          soundEnabled: true,
+        };
+        this.db = null;
+        this.auth = null;
+        this.user = null;
+        this.appId = typeof __app_id !== 'undefined' ? __app_id : 'installments-manager-ir';
+        this.cloudConnected = false;
+        this.unsubscribeSnapshot = null;
 
-    function handleReceiptUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        currentReceiptData = evt.target.result;
-        currentReceiptName = file.name;
-        showReceiptPreview(file.name);
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function showReceiptPreview(name) {
-      const box = document.getElementById('receiptPreviewBox');
-      document.getElementById('receiptFileName').textContent = 'فایل: ' + name;
-      box.classList.remove('hidden');
-      box.classList.add('flex');
-    }
-
-    function hideReceiptPreview() {
-      const box = document.getElementById('receiptPreviewBox');
-      box.classList.add('hidden');
-      box.classList.remove('flex');
-    }
-
-    function clearReceipt() {
-      currentReceiptData = null;
-      currentReceiptName = '';
-      document.getElementById('inpReceipt').value = '';
-      hideReceiptPreview();
-    }
-
-    function saveInstallment(e) {
-      e.preventDefault();
-      const loan = loans.find(l => l.id === activeLoanId);
-      const idx = parseInt(document.getElementById('editIndex').value);
-      const record = {
-        row: document.getElementById('inpRow').value,
-        dueDate: document.getElementById('inpDueDate').value,
-        amount: Number(document.getElementById('inpAmount').value),
-        paidDate: document.getElementById('inpPaidDate').value,
-        isPaid: document.getElementById('inpIsPaid').checked,
-        desc: document.getElementById('inpDesc').value,
-        receiptData: currentReceiptData,
-        receiptName: currentReceiptName
-      };
-
-      if (idx >= 0) {
-        loan.installments[idx] = record;
-      } else {
-        loan.installments.push(record);
+        this.init();
       }
-      saveState();
-      closeInstallmentModal();
-      renderKPIs();
-      renderActiveLoan();
-    }
 
-    function deleteInstallment(idx) {
-      if (!confirm('آیا از حذف این ردیف قسط مطمئن هستید؟')) return;
-      const loan = loans.find(l => l.id === activeLoanId);
-      loan.installments.splice(idx, 1);
-      saveState();
-      renderKPIs();
-      renderActiveLoan();
-    }
+      async init() {
+        // نمایش تاریخ شمسی امروز در هدر
+        const todayStr = JalaliUtils.getTodayJalali();
+        document.getElementById('todayJalaliBadge').innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <span>امروز: <span class="ltr-num">${todayStr}</span></span>
+        `;
 
-    function viewReceipt(idx) {
-      const loan = loans.find(l => l.id === activeLoanId);
-      const item = loan.installments[idx];
-      if (!item || !item.receiptData) return;
+        // بارگذاری تنظیمات محلی
+        try {
+          const savedSettings = localStorage.getItem('ir_loans_settings_v1');
+          if (savedSettings) this.settings = { ...this.settings, ...JSON.parse(savedSettings) };
+        } catch (e) {}
 
-      document.getElementById('viewerTitle').textContent = `فیش واریزی قسط ${item.row} - ${loan.title}`;
-      const container = document.getElementById('viewerContent');
-      if (item.receiptData.startsWith('data:application/pdf')) {
-        container.innerHTML = `<iframe src="${item.receiptData}" class="w-full h-[65vh] rounded-lg"></iframe>`;
-      } else {
-        container.innerHTML = `<img src="${item.receiptData}" alt="فیش واریزی" class="max-h-[70vh] rounded-lg shadow" />`;
+        // بارگذاری اولیه از localStorage برای نمایش آنی
+        this.loadFromLocalFallback();
+        this.render();
+
+        // اتصال به Firebase Firestore برای همگام‌سازی ابری بین تمام دستگاه‌ها
+        await this.initFirebaseCloud();
       }
-      document.getElementById('receiptViewerModal').classList.remove('hidden');
-      document.getElementById('receiptViewerModal').classList.add('flex');
+
+      loadFromLocalFallback() {
+        try {
+          const raw = localStorage.getItem('ir_loans_data_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              this.loans = parsed;
+              return;
+            }
+          }
+        } catch (e) {}
+        this.loans = buildInitialExcelLoans();
+        this.saveToLocalFallback();
+      }
+
+      saveToLocalFallback() {
+        try {
+          localStorage.setItem('ir_loans_data_v1', JSON.stringify(this.loans));
+          localStorage.setItem('ir_loans_settings_v1', JSON.stringify(this.settings));
+        } catch (e) {
+          console.warn('Local storage quota exceeded:', e);
+        }
+      }
+
+      async initFirebaseCloud() {
+        const badge = document.getElementById('syncStatusBadge');
+        try {
+          if (typeof __firebase_config === 'undefined') {
+            throw new Error('Firebase config unavailable');
+          }
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const fbApp = initializeApp(firebaseConfig);
+          this.auth = getAuth(fbApp);
+          this.db = getFirestore(fbApp);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(this.auth, __initial_auth_token);
+            this.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(this.auth);
+            this.user = cred.user;
+          }
+
+          if (!this.user) return;
+          this.cloudConnected = true;
+
+          badge.className = "inline-flex items-center gap-1.5 font-medium text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200";
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>همگام‌سازی ابری فعال</span>`;
+
+          const uidEl = document.getElementById('cloudUserIdDisplay');
+          if (uidEl) uidEl.textContent = `شناسه ابری: ${this.user.uid}`;
+
+          // گوش دادن لحظه‌ای به تغییرات دیتابیس ابری
+          const loansColRef = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'installment_loans');
+          this.unsubscribeSnapshot = onSnapshot(loansColRef, async (snapshot) => {
+            if (snapshot.empty) {
+              // اگر دیتابیس ابری خالی بود، داده‌های فعلی (اکسل اولیه) را در ابر ذخیره کن
+              await this.syncAllLoansToCloud();
+            } else {
+              const cloudLoans = [];
+              snapshot.forEach(docSnap => {
+                cloudLoans.push(docSnap.data());
+              });
+              // مرتب‌سازی بر اساس ترتیب اولیه یا زمان ایجاد
+              cloudLoans.sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99));
+              this.loans = cloudLoans;
+              this.saveToLocalFallback();
+              this.render();
+            }
+          }, (error) => {
+            console.error("Firestore snapshot error:", error);
+            this.setOfflineBadge();
+          });
+
+        } catch (err) {
+          console.warn("Running in local backup mode:", err);
+          this.setOfflineBadge();
+        }
+      }
+
+      setOfflineBadge() {
+        const badge = document.getElementById('syncStatusBadge');
+        if (badge) {
+          badge.className = "inline-flex items-center gap-1.5 font-medium text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-lg border border-amber-200";
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>ذخیره محلی (آفلاین)</span>`;
+        }
+      }
+
+      async saveLoanToCloud(loan, index = 0) {
+        this.saveToLocalFallback();
+        if (!this.cloudConnected || !this.db || !this.user) return;
+        try {
+          const loanRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'installment_loans', loan.id);
+          await setDoc(loanRef, { ...loan, orderIndex: loan.orderIndex ?? index, updatedAt: Date.now() });
+        } catch (err) {
+          console.error("Cloud save error:", err);
+          this.showToast('خطا در همگام‌سازی ابری، در حافظه دستگاه ذخیره شد.', 'warning');
+        }
+      }
+
+      async syncAllLoansToCloud() {
+        this.saveToLocalFallback();
+        if (!this.cloudConnected || !this.db || !this.user) return;
+        for (let i = 0; i < this.loans.length; i++) {
+          this.loans[i].orderIndex = i;
+          await this.saveLoanToCloud(this.loans[i], i);
+        }
+      }
+
+      // =========================================================================
+      // ۴. ابزارهای فرمت‌دهی ریال، کپی سریع، صدا و آلارم شمسی
+      // =========================================================================
+      formatRial(num) {
+        const val = Number(num) || 0;
+        return val.toLocaleString('en-US');
+      }
+
+      copyText(text, label = 'متن') {
+        if (!text) return;
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        this.showToast(`${label} با موفقیت کپی شد: ${text}`, 'success');
+      }
+
+      playAlarmChime() {
+        if (!this.settings.soundEnabled || typeof Tone === 'undefined') return;
+        try {
+          Tone.start();
+          const synth = new Tone.Synth({
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.02, decay: 0.2, sustain: 0.1, release: 0.8 }
+          }).toDestination();
+          synth.triggerAttackRelease('C5', '8n');
+          setTimeout(() => synth.triggerAttackRelease('E5', '8n'), 160);
+          setTimeout(() => synth.triggerAttackRelease('G5', '4n'), 320);
+        } catch (e) {}
+      }
+
+      showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const colors = {
+          success: 'bg-emerald-600 text-white border-emerald-500',
+          warning: 'bg-orange-500 text-white border-orange-400',
+          error: 'bg-rose-600 text-white border-rose-500',
+          info: 'bg-cyan-600 text-white border-cyan-500'
+        };
+        const toast = document.createElement('div');
+        toast.className = `px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        toast.innerHTML = `<span>${message}</span>`;
+        container.appendChild(toast);
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      // محاسبه وضعیت و آلارم‌های هوشمند بر اساس تاریخ شمسی
+      getSmartAlerts() {
+        const alerts = [];
+        const threshold = Number(this.settings.alertDaysBefore) || 5;
+
+        this.loans.forEach(loan => {
+          (loan.installments || []).forEach(inst => {
+            if (inst.status === 'paid') return;
+            const diff = JalaliUtils.diffDaysFromToday(inst.dueDate);
+            if (diff === null) return;
+
+            if (diff < 0) {
+              alerts.push({
+                type: 'overdue',
+                loanId: loan.id,
+                loanName: loan.name,
+                dueDate: inst.dueDate,
+                amount: inst.amount,
+                days: Math.abs(diff),
+                text: `${Math.abs(diff)} روز از سررسید گذشته است`
+              });
+            } else if (diff <= threshold) {
+              alerts.push({
+                type: 'upcoming',
+                loanId: loan.id,
+                loanName: loan.name,
+                dueDate: inst.dueDate,
+                amount: inst.amount,
+                days: diff,
+                text: diff === 0 ? 'سررسید همین امروز است!' : `${diff} روز مانده تا سررسید`
+              });
+            }
+          });
+        });
+
+        // مرتب‌سازی: ابتدا معوقه‌ها، سپس نزدیک‌ترین سررسیدها
+        alerts.sort((a, b) => {
+          if (a.type !== b.type) return a.type === 'overdue' ? -1 : 1;
+          return a.days - b.days;
+        });
+        return alerts;
+      }
+
+      // =========================================================================
+      // ۵. ناوبری و رندر صفحات (صفحه اصلی vs صفحه اختصاصی هر وام)
+      // =========================================================================
+      goHome() {
+        this.currentLoanId = null;
+        this.render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      openLoanDetail(loanId) {
+        this.currentLoanId = loanId;
+        this.detailFilter = 'all';
+        this.render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      render() {
+        const container = document.getElementById('appContainer');
+        if (!container) return;
+
+        if (this.currentLoanId) {
+          const loan = this.loans.find(l => l.id === this.currentLoanId);
+          if (loan) {
+            container.innerHTML = this.renderLoanDetailPage(loan);
+            return;
+          } else {
+            this.currentLoanId = null;
+          }
+        }
+        container.innerHTML = this.renderDashboardHome();
+      }
+
+      // =========================================================================
+      // ۶. رندر صفحه ورودی و داشبورد اصلی
+      // =========================================================================
+      renderDashboardHome() {
+        let totalPaidAmount = 0;
+        let totalRemainingAmount = 0;
+        let totalPaidCount = 0;
+        let totalInstallmentsCount = 0;
+        let activeLoansCount = 0;
+        let completedLoansCount = 0;
+
+        this.loans.forEach(loan => {
+          const insts = loan.installments || [];
+          const paidInsts = insts.filter(i => i.status === 'paid');
+          const unpaidInsts = insts.filter(i => i.status !== 'paid');
+
+          totalPaidCount += paidInsts.length;
+          totalInstallmentsCount += insts.length;
+          totalPaidAmount += paidInsts.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+          totalRemainingAmount += unpaidInsts.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+
+          if (unpaidInsts.length === 0 && insts.length > 0) {
+            completedLoansCount++;
+          } else {
+            activeLoansCount++;
+          }
+        });
+
+        const alerts = this.getSmartAlerts();
+        const filteredLoans = this.loans.filter(loan => {
+          const matchesSearch = !this.filterQuery ||
+            loan.name.includes(this.filterQuery) ||
+            (loan.shortName && loan.shortName.includes(this.filterQuery)) ||
+            (loan.bankName && loan.bankName.includes(this.filterQuery)) ||
+            (loan.holderName && loan.holderName.includes(this.filterQuery));
+
+          const unpaidCount = (loan.installments || []).filter(i => i.status !== 'paid').length;
+          const isCompleted = unpaidCount === 0 && (loan.installments || []).length > 0;
+
+          if (this.statusFilter === 'active' && isCompleted) return false;
+          if (this.statusFilter === 'completed' && !isCompleted) return false;
+          return matchesSearch;
+        });
+
+        return `
+          <!-- بخش بنر آلارم و یادآور هوشمند شمسی -->
+          ${this.renderAlertBanner(alerts)}
+
+          <!-- کارت‌های آماری کلان (KPIs) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
+            <!-- کارت ۱: مجموع پرداختی -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition relative overflow-hidden">
+              <div class="absolute top-0 right-0 w-1.5 h-full bg-[#10B981]"></div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-500">مجموع اقساط پرداخت‌شده</span>
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-[#10B981] flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold text-slate-800 ltr-num">${this.formatRial(totalPaidAmount)}</div>
+              <div class="text-xs font-semibold text-[#10B981] mt-1">ریال پرداختی ثبت‌شده</div>
+            </div>
+
+            <!-- کارت ۲: تعهدات باقیمانده ثبت‌شده -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition relative overflow-hidden">
+              <div class="absolute top-0 right-0 w-1.5 h-full bg-[#F97316]"></div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-500">اقساط باقیمانده ثبت‌شده</span>
+                <span class="w-9 h-9 rounded-xl bg-orange-50 text-[#F97316] flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold text-slate-800 ltr-num">${this.formatRial(totalRemainingAmount)}</div>
+              <div class="text-xs font-semibold text-[#F97316] mt-1">ریال در انتظار سررسید</div>
+            </div>
+
+            <!-- کارت ۳: پیشرفت تعداد اقساط -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition relative overflow-hidden">
+              <div class="absolute top-0 right-0 w-1.5 h-full bg-[#06B6D4]"></div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-500">تعداد اقساط پرداختی</span>
+                <span class="w-9 h-9 rounded-xl bg-cyan-50 text-[#06B6D4] flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold text-slate-800">
+                <span class="ltr-num">${totalPaidCount}</span> <span class="text-sm font-medium text-slate-400">از ${totalInstallmentsCount} قسط</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2 mt-2.5 overflow-hidden">
+                <div class="bg-gradient-to-l from-[#06B6D4] to-[#10B981] h-2 rounded-full" style="width: ${totalInstallmentsCount ? Math.round((totalPaidCount / totalInstallmentsCount) * 100) : 0}%"></div>
+              </div>
+            </div>
+
+            <!-- کارت ۴: وضعیت پرونده‌های وام -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition relative overflow-hidden">
+              <div class="absolute top-0 right-0 w-1.5 h-full bg-slate-700"></div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-500">پرونده‌های وام و قسط</span>
+                <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold text-slate-800">
+                <span class="ltr-num">${this.loans.length}</span> <span class="text-sm font-medium text-slate-400">پرونده</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs mt-1.5">
+                <span class="text-orange-600 font-semibold">${activeLoansCount} در جریان</span>
+                <span class="text-slate-300">|</span>
+                <span class="text-emerald-600 font-semibold">${completedLoansCount} تسویه‌شده</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- نوار جستجو و فیلتر پرونده‌ها -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5">
+            <div class="relative flex-1 max-w-md">
+              <input
+                type="text"
+                value="${this.filterQuery}"
+                oninput="app.setSearchQuery(this.value)"
+                placeholder="جستجوی نام وام، بانک یا صاحب حساب..."
+                class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:border-[#06B6D4] focus:ring-2 focus:ring-cyan-500/15 transition"
+              />
+              <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
+              <button onclick="app.setStatusFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${this.statusFilter === 'all' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'}">همه (${this.loans.length})</button>
+              <button onclick="app.setStatusFilter('active')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${this.statusFilter === 'active' ? 'bg-[#F97316] text-white' : 'text-slate-600 hover:bg-slate-100'}">در جریان (${activeLoansCount})</button>
+              <button onclick="app.setStatusFilter('completed')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${this.statusFilter === 'completed' ? 'bg-[#10B981] text-white' : 'text-slate-600 hover:bg-slate-100'}">تسویه‌شده (${completedLoansCount})</button>
+            </div>
+          </div>
+
+          <!-- شبکه کارت‌های اختصاصی هر وام -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            ${filteredLoans.map(loan => this.renderLoanCard(loan)).join('')}
+          </div>
+        `;
+      }
+
+      renderAlertBanner(alerts) {
+        if (alerts.length === 0) {
+          return `
+            <div class="mb-6 rounded-2xl bg-gradient-to-l from-emerald-50 to-cyan-50 border border-emerald-200/80 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-[#10B981] text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-emerald-900">وضعیت سررسید اقساط کاملاً به‌روز است</h3>
+                  <p class="text-xs text-emerald-700 mt-0.5">هیچ قسط معوق یا سررسید نزدیکی در ${this.settings.alertDaysBefore} روز آینده وجود ندارد.</p>
+                </div>
+              </div>
+              <button onclick="app.playAlarmChime()" class="text-xs font-semibold text-emerald-700 bg-white/80 hover:bg-white px-3 py-1.5 rounded-xl border border-emerald-200 transition">
+                تست صدای زنگ هشدار
+              </button>
+            </div>
+          `;
+        }
+
+        const hasOverdue = alerts.some(a => a.type === 'overdue');
+        const bannerStyle = hasOverdue
+          ? 'from-rose-50 via-orange-50 to-amber-50 border-rose-200'
+          : 'from-orange-50 via-amber-50 to-yellow-50 border-orange-200';
+
+        return `
+          <div class="mb-6 rounded-2xl bg-gradient-to-l ${bannerStyle} border p-4 sm:p-5 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl ${hasOverdue ? 'bg-rose-500' : 'bg-[#F97316]'} text-white flex items-center justify-center shrink-0 shadow-sm animate-pulse-soft">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="text-sm sm:text-base font-extrabold text-slate-800">
+                    هشدار هوشمند سررسید اقساط (${alerts.length} مورد)
+                  </h3>
+                  <p class="text-xs text-slate-600">بر اساس تاریخ شمسی امروز (<span class="ltr-num font-bold">${JalaliUtils.getTodayJalali()}</span>)</p>
+                </div>
+              </div>
+              <button onclick="app.playAlarmChime()" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#F97316] bg-white hover:bg-orange-50 px-3 py-1.5 rounded-xl border border-orange-200 shadow-2xs transition">
+                <span>پخش زنگ هشدار</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              ${alerts.slice(0, 6).map(a => `
+                <div onclick="app.openLoanDetail('${a.loanId}')" class="cursor-pointer bg-white/95 hover:bg-white rounded-xl p-3 border ${a.type === 'overdue' ? 'border-rose-200' : 'border-orange-200'} flex items-center justify-between gap-2 transition shadow-2xs">
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold text-slate-800 truncate">${a.loanName}</div>
+                    <div class="text-[11px] ${a.type === 'overdue' ? 'text-rose-600 font-bold' : 'text-orange-600 font-semibold'} mt-0.5">
+                      سررسید: <span class="ltr-num">${a.dueDate}</span> — ${a.text}
+                    </div>
+                  </div>
+                  <div class="text-left shrink-0">
+                    <div class="text-xs font-extrabold text-slate-800 ltr-num">${this.formatRial(a.amount)}</div>
+                    <div class="text-[10px] text-slate-400">ریال</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      renderLoanCard(loan) {
+        const insts = loan.installments || [];
+        const paidInsts = insts.filter(i => i.status === 'paid');
+        const unpaidInsts = insts.filter(i => i.status !== 'paid');
+        const percent = insts.length > 0 ? Math.round((paidInsts.length / insts.length) * 100) : 0;
+        const isCompleted = unpaidInsts.length === 0 && insts.length > 0;
+        const nextInst = unpaidInsts[0];
+        const totalPaid = paidInsts.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+
+        return `
+          <div onclick="app.openLoanDetail('${loan.id}')" class="group cursor-pointer bg-white rounded-2xl border border-slate-200/90 hover:border-[#06B6D4] p-5 shadow-xs hover:shadow-lg hover:shadow-cyan-500/10 transition-all flex flex-col justify-between">
+            <div>
+              <!-- هدر کارت -->
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-lg mb-1.5 ${isCompleted ? 'bg-emerald-50 text-[#10B981] border border-emerald-100' : 'bg-cyan-50 text-[#06B6D4] border border-cyan-100'}">
+                    ${loan.shortName || loan.bankName || 'پرونده قسط'}
+                  </span>
+                  <h3 class="text-base font-extrabold text-slate-800 group-hover:text-[#06B6D4] transition line-clamp-1">${loan.name}</h3>
+                </div>
+                <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ${isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-[#F97316]'}">
+                  ${isCompleted ? 'تسویه شده' : 'در جریان'}
+                </span>
+              </div>
+
+              <!-- تاریخ شروع، پایان و روز سررسید -->
+              <div class="grid grid-cols-3 gap-2 bg-slate-50/80 rounded-xl p-2.5 text-center border border-slate-100 mb-3.5">
+                <div>
+                  <div class="text-[10px] text-slate-400">تاریخ شروع</div>
+                  <div class="text-xs font-bold text-slate-700 ltr-num mt-0.5">${loan.startDate || '—'}</div>
+                </div>
+                <div class="border-x border-slate-200/70">
+                  <div class="text-[10px] text-slate-400">تاریخ اتمام</div>
+                  <div class="text-xs font-bold text-slate-700 ltr-num mt-0.5">${loan.endDate || '—'}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-400">سررسید ماهانه</div>
+                  <div class="text-xs font-extrabold text-[#F97316] mt-0.5">${loan.dueDay || '—'} هر ماه</div>
+                </div>
+              </div>
+
+              <!-- مبلغ پایه و شماره شبا/کارت -->
+              <div class="space-y-1.5 text-xs mb-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-slate-500">مبلغ پایه قسط:</span>
+                  <span class="font-extrabold text-slate-800"><span class="ltr-num">${this.formatRial(loan.baseAmount)}</span> <span class="text-[11px] font-normal text-slate-500">ریال</span></span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-slate-500">مجموع واریزی تاکنون:</span>
+                  <span class="font-bold text-[#10B981]"><span class="ltr-num">${this.formatRial(totalPaid)}</span> <span class="text-[11px] font-normal">ریال</span></span>
+                </div>
+                ${loan.iban ? `
+                  <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                    <span class="text-slate-400">شبا:</span>
+                    <span class="font-mono text-slate-600 ltr-num">${loan.iban.slice(0, 10)}...${loan.iban.slice(-4)}</span>
+                  </div>
+                ` : loan.cardNumber ? `
+                  <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                    <span class="text-slate-400">کارت:</span>
+                    <span class="font-mono text-slate-600 ltr-num">${loan.cardNumber}</span>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- فوتر کارت و نوار پیشرفت -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-semibold text-slate-600">پیشرفت: <span class="ltr-num">${paidInsts.length}</span> از <span class="ltr-num">${insts.length}</span> قسط</span>
+                <span class="font-extrabold ${isCompleted ? 'text-[#10B981]' : 'text-[#06B6D4]'} ltr-num">${percent}%</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden mb-3">
+                <div class="h-2 rounded-full transition-all duration-500 ${isCompleted ? 'bg-[#10B981]' : 'bg-gradient-to-l from-[#06B6D4] to-[#10B981]'}" style="width: ${percent}%"></div>
+              </div>
+
+              <div class="flex items-center justify-between pt-2.5 border-t border-slate-100">
+                <span class="text-[11px] text-slate-500">
+                  ${nextInst ? `سررسید بعدی: <strong class="text-slate-700 ltr-num">${nextInst.dueDate}</strong>` : 'کلیه اقساط ثبت‌شده تسویه شده'}
+                </span>
+                <span class="inline-flex items-center gap-1 text-xs font-bold text-[#06B6D4] group-hover:translate-x-[-3px] transition-transform">
+                  <span>مدیریت پرونده</span>
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                  </svg>
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // =========================================================================
+      // ۷. رندر صفحه مجزا و اختصاصی هر قسط / وام (Loan Detail View)
+      // =========================================================================
+      renderLoanDetailPage(loan) {
+        const insts = loan.installments || [];
+        const paidInsts = insts.filter(i => i.status === 'paid');
+        const unpaidInsts = insts.filter(i => i.status !== 'paid');
+        const totalPaid = paidInsts.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+        const totalUnpaid = unpaidInsts.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+        const percent = insts.length ? Math.round((paidInsts.length / insts.length) * 100) : 0;
+
+        const filteredInsts = insts.filter(inst => {
+          if (this.detailFilter === 'paid') return inst.status === 'paid';
+          if (this.detailFilter === 'unpaid') return inst.status !== 'paid';
+          if (this.detailFilter === 'overdue') {
+            const diff = JalaliUtils.diffDaysFromToday(inst.dueDate);
+            return inst.status !== 'paid' && diff !== null && diff < 0;
+          }
+          return true;
+        });
+
+        return `
+          <!-- نوار ناوبری بالای صفحه وام -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <button onclick="app.goHome()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 font-bold text-sm border border-slate-200 shadow-2xs transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+              </svg>
+              <span>بازگشت به داشبورد اصلی</span>
+            </button>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="app.exportSingleLoanExcel('${loan.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#10B981] hover:bg-emerald-600 shadow-xs transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span>خروجی اکسل این وام</span>
+              </button>
+
+              <button onclick="app.openEditLoanModal('${loan.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#06B6D4] hover:bg-cyan-600 shadow-xs transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                </svg>
+                <span>ویرایش مشخصات وام و حساب</span>
+              </button>
+
+              <button onclick="app.confirmDeleteLoan('${loan.id}')" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition" title="حذف کامل پرونده">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- پنل اطلاعات جامع وام و مشخصات بانکی -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 mb-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span class="px-3 py-1 rounded-lg text-xs font-extrabold bg-cyan-50 text-[#06B6D4] border border-cyan-100">${loan.shortName || 'پرونده قسط'}</span>
+                  ${loan.bankName ? `<span class="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">${loan.bankName}</span>` : ''}
+                  ${loan.holderName ? `<span class="px-3 py-1 rounded-lg text-xs font-semibold bg-orange-50 text-[#F97316]">صاحب حساب: ${loan.holderName}</span>` : ''}
+                </div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">${loan.name}</h2>
+              </div>
+
+              <div class="flex items-center gap-4 bg-slate-50 px-4 py-3 rounded-2xl border border-slate-100">
+                <div>
+                  <div class="text-xs text-slate-500">پیشرفت تسویه</div>
+                  <div class="text-lg font-extrabold text-[#10B981] ltr-num">${paidInsts.length} / ${insts.length} قسط (${percent}%)</div>
+                </div>
+                <div class="w-24 bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                  <div class="bg-[#10B981] h-2.5 rounded-full" style="width: ${percent}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- گرید مشخصات زمانی، مالی و حساب بانکی -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-5">
+              <!-- زمان‌بندی -->
+              <div class="bg-slate-50/70 rounded-xl p-3.5 border border-slate-100">
+                <div class="text-xs font-bold text-slate-400 mb-2">زمان‌بندی قرارداد</div>
+                <div class="space-y-1.5 text-xs">
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">تاریخ شروع:</span>
+                    <span class="font-extrabold text-slate-800 ltr-num">${loan.startDate || '—'}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">تاریخ اتمام:</span>
+                    <span class="font-extrabold text-slate-800 ltr-num">${loan.endDate || '—'}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">روز سررسید:</span>
+                    <span class="font-extrabold text-[#F97316]">${loan.dueDay || '—'} هر ماه</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- خلاصه ریالی -->
+              <div class="bg-slate-50/70 rounded-xl p-3.5 border border-slate-100">
+                <div class="text-xs font-bold text-slate-400 mb-2">وضعیت مالی (ریال)</div>
+                <div class="space-y-1.5 text-xs">
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">قسط پایه:</span>
+                    <span class="font-extrabold text-slate-800 ltr-num">${this.formatRial(loan.baseAmount)} ریال</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">کل پرداختی:</span>
+                    <span class="font-extrabold text-[#10B981] ltr-num">${this.formatRial(totalPaid)} ریال</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">باقیمانده:</span>
+                    <span class="font-extrabold text-[#F97316] ltr-num">${this.formatRial(totalUnpaid)} ریال</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- شماره حساب و شماره کارت -->
+              <div class="bg-cyan-50/40 rounded-xl p-3.5 border border-cyan-100/80">
+                <div class="text-xs font-bold text-[#06B6D4] mb-2">شماره حساب و کارت واریز</div>
+                <div class="space-y-2 text-xs">
+                  <div>
+                    <div class="text-[11px] text-slate-400">شماره حساب:</div>
+                    ${loan.accountNumber ? `
+                      <div class="flex items-center justify-between gap-1 mt-0.5">
+                        <span class="font-mono font-bold text-slate-800 ltr-num">${loan.accountNumber}</span>
+                        <button onclick="app.copyText('${loan.accountNumber}', 'شماره حساب')" class="text-[11px] text-[#06B6D4] hover:underline font-bold">کپی</button>
+                      </div>
+                    ` : `<button onclick="app.openEditLoanModal('${loan.id}')" class="text-[11px] text-slate-400 hover:text-[#06B6D4] underline">+ ثبت شماره حساب</button>`}
+                  </div>
+                  <div>
+                    <div class="text-[11px] text-slate-400">شماره کارت:</div>
+                    ${loan.cardNumber ? `
+                      <div class="flex items-center justify-between gap-1 mt-0.5">
+                        <span class="font-mono font-bold text-slate-800 ltr-num">${loan.cardNumber}</span>
+                        <button onclick="app.copyText('${loan.cardNumber}', 'شماره کارت')" class="text-[11px] text-[#06B6D4] hover:underline font-bold">کپی</button>
+                      </div>
+                    ` : `<button onclick="app.openEditLoanModal('${loan.id}')" class="text-[11px] text-slate-400 hover:text-[#06B6D4] underline">+ ثبت شماره کارت</button>`}
+                  </div>
+                </div>
+              </div>
+
+              <!-- شماره شبا -->
+              <div class="bg-emerald-50/40 rounded-xl p-3.5 border border-emerald-100/80 flex flex-col justify-between">
+                <div>
+                  <div class="text-xs font-bold text-[#10B981] mb-2">شماره شبا (IBAN)</div>
+                  ${loan.iban ? `
+                    <div class="font-mono text-xs font-extrabold text-slate-800 bg-white px-2.5 py-2 rounded-lg border border-emerald-200/70 break-all ltr-num">
+                      ${loan.iban}
+                    </div>
+                  ` : `<div class="text-xs text-slate-400 py-2">شماره شبا ثبت نشده است</div>`}
+                </div>
+                <div class="mt-2">
+                  ${loan.iban ? `
+                    <button onclick="app.copyText('${loan.iban}', 'شماره شبا')" class="w-full py-1.5 rounded-lg bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-bold transition">
+                      کپی شماره شبا
+                    </button>
+                  ` : `
+                    <button onclick="app.openEditLoanModal('${loan.id}')" class="w-full py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-[#10B981] border border-emerald-200 text-xs font-bold transition">
+                      + افزودن شماره شبا
+                    </button>
+                  `}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- بخش مدیریت اقساط و جدول کامل -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <!-- هدر جدول و فیلترها -->
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-base font-extrabold text-slate-800 ml-2">جدول اقساط و اسناد واریزی</h3>
+                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                  <button onclick="app.setDetailFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${this.detailFilter === 'all' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-600'}">همه (${insts.length})</button>
+                  <button onclick="app.setDetailFilter('paid')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${this.detailFilter === 'paid' ? 'bg-[#10B981] text-white' : 'text-slate-600'}">پرداختی (${paidInsts.length})</button>
+                  <button onclick="app.setDetailFilter('unpaid')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${this.detailFilter === 'unpaid' ? 'bg-[#F97316] text-white' : 'text-slate-600'}">باقیمانده (${unpaidInsts.length})</button>
+                  <button onclick="app.setDetailFilter('overdue')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${this.detailFilter === 'overdue' ? 'bg-rose-600 text-white' : 'text-rose-600'}">معوقه‌ها</button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="app.openGenerateInstallmentsModal('${loan.id}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#06B6D4] bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 transition">
+                  <span>+ تولید خودکار اقساط ماهانه</span>
+                </button>
+                <button onclick="app.openInstallmentModal('${loan.id}', null)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#F97316] hover:bg-orange-600 shadow-2xs transition">
+                  <span>+ افزودن قسط جدید</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- جدول ریسپانسیو اقساط -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-right border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200/80 text-[11px] font-extrabold text-slate-500 uppercase">
+                    <th class="py-3 px-4">شماره</th>
+                    <th class="py-3 px-4">تاریخ سررسید</th>
+                    <th class="py-3 px-4">مبلغ قسط (ریال)</th>
+                    <th class="py-3 px-4">تاریخ واریز</th>
+                    <th class="py-3 px-4">وضعیت</th>
+                    <th class="py-3 px-4">رسید واریزی</th>
+                    <th class="py-3 px-4">توضیحات</th>
+                    <th class="py-3 px-4 text-center">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs sm:text-sm">
+                  ${filteredInsts.length === 0 ? `
+                    <tr>
+                      <td colspan="8" class="py-10 text-center text-slate-400 text-sm">موردی در این فیلتر یافت نشد.</td>
+                    </tr>
+                  ` : filteredInsts.map(inst => this.renderInstallmentRow(loan.id, inst)).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      renderInstallmentRow(loanId, inst) {
+        const isPaid = inst.status === 'paid';
+        const diff = !isPaid ? JalaliUtils.diffDaysFromToday(inst.dueDate) : null;
+        const isOverdue = !isPaid && diff !== null && diff < 0;
+        const isUpcoming = !isPaid && diff !== null && diff >= 0 && diff <= this.settings.alertDaysBefore;
+
+        let statusBadge = '';
+        if (isPaid) {
+          statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-[#10B981] border border-emerald-200/70">پرداخت شده</span>`;
+        } else if (isOverdue) {
+          statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-600 border border-rose-200 animate-pulse">معوق (${Math.abs(diff)} روز)</span>`;
+        } else if (isUpcoming) {
+          statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-orange-50 text-[#F97316] border border-orange-200">سررسید نزدیک (${diff} روز)</span>`;
+        } else {
+          statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">در انتظار سررسید</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition ${isOverdue ? 'bg-rose-50/30' : isUpcoming ? 'bg-orange-50/30' : ''}">
+            <td class="py-3 px-4 font-bold text-slate-700 ltr-num">${inst.row}</td>
+            <td class="py-3 px-4 font-bold text-slate-800 ltr-num">${inst.dueDate || '—'}</td>
+            <td class="py-3 px-4 font-extrabold text-slate-800">
+              <span class="ltr-num">${this.formatRial(inst.amount)}</span>
+              <span class="text-[10px] text-slate-400 font-normal">ریال</span>
+            </td>
+            <td class="py-3 px-4 font-semibold ${isPaid ? 'text-emerald-700' : 'text-slate-400'} ltr-num">${inst.paidDate || '—'}</td>
+            <td class="py-3 px-4">${statusBadge}</td>
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-1.5">
+                ${inst.receiptImage ? `
+                  <button onclick="app.viewReceipt('${loanId}', '${inst.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-50 text-[#06B6D4] hover:bg-cyan-100 border border-cyan-200 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                    <span>مشاهده رسید</span>
+                  </button>
+                ` : ''}
+                <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-orange-50 text-slate-600 hover:text-[#F97316] border border-slate-200 transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                  </svg>
+                  <span>${inst.receiptImage ? 'تغییر' : 'آپلود رسید'}</span>
+                  <input type="file" accept="image/*,application/pdf" class="hidden" onchange="app.handleReceiptUpload(event, '${loanId}', '${inst.id}')" />
+                </label>
+              </div>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-500 max-w-[180px] truncate" title="${inst.notes || ''}">${inst.notes || '—'}</td>
+            <td class="py-3 px-4">
+              <div class="flex items-center justify-center gap-1.5">
+                ${!isPaid ? `
+                  <button onclick="app.quickPayInstallment('${loanId}', '${inst.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white bg-[#10B981] hover:bg-emerald-600 shadow-2xs transition" title="ثبت پرداخت با تاریخ امروز">
+                    ثبت واریز
+                  </button>
+                ` : ''}
+                <button onclick="app.openInstallmentModal('${loanId}', '${inst.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-[#06B6D4] hover:bg-cyan-50 transition" title="ویرایش ردیف قسط">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                  </svg>
+                </button>
+                <button onclick="app.deleteInstallment('${loanId}', '${inst.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="حذف ردیف قسط">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+
+      // =========================================================================
+      // ۸. فیلترها و عملیات تعاملی اقساط (پرداخت سریع، آپلود رسید، ویرایش)
+      // =========================================================================
+      setSearchQuery(val) {
+        this.filterQuery = val.trim();
+        this.render();
+      }
+
+      setStatusFilter(status) {
+        this.statusFilter = status;
+        this.render();
+      }
+
+      setDetailFilter(filter) {
+        this.detailFilter = filter;
+        this.render();
+      }
+
+      async quickPayInstallment(loanId, instId) {
+        const loan = this.loans.find(l => l.id === loanId);
+        if (!loan) return;
+        const inst = loan.installments.find(i => i.id === instId);
+        if (!inst) return;
+
+        inst.status = 'paid';
+      // فشرده‌سازی هوشمند تصویر رسید یا ذخیره PDF برای ذخیره مطمئن در دیتابیس ابری
+      handleReceiptUpload(event, loanId, instId) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        const saveReceiptData = async (dataUrl) => {
+          const loan = this.loans.find(l => l.id === loanId);
+          if (!loan) return;
+          const inst = loan.installments.find(i => i.id === instId);
+          if (!inst) return;
+
+          inst.receiptImage = dataUrl;
+          inst.receiptName = file.name;
+          if (inst.status !== 'paid') {
+            inst.status = 'paid';
+            if (!inst.paidDate) inst.paidDate = JalaliUtils.getTodayJalali();
+          }
+
+          await this.saveLoanToCloud(loan);
+          this.render();
+          this.showToast('رسید واریزی با موفقیت آپلود و همگام‌سازی شد.', 'success');
+        };
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (file.type === 'application/pdf') {
+            if (file.size > 750 * 1024) {
+              this.showToast('حجم فایل PDF نباید بیشتر از ۷۵۰ کیلوبایت باشد.', 'error');
+              return;
+            }
+            saveReceiptData(e.target.result);
+            return;
+          }
+
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxDim = 900;
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            saveReceiptData(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      viewReceipt(loanId, instId) {
+        const loan = this.loans.find(l => l.id === loanId);
+        const inst = loan?.installments.find(i => i.id === instId);
+        if (!inst || !inst.receiptImage) return;
+        const isPdf = inst.receiptImage.startsWith('data:application/pdf');
+
+        this.openModal(`
+          <div class="p-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-800">رسید واریزی قسط شماره ${inst.row}</h3>
+                <p class="text-xs text-slate-500 mt-0.5">${loan.name} — مبلغ: <span class="ltr-num font-bold">${this.formatRial(inst.amount)}</span> ریال | تاریخ واریز: <span class="ltr-num font-bold">${inst.paidDate || '—'}</span></p>
+              </div>
+              <button onclick="app.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+            <div class="bg-slate-100 rounded-xl p-2 flex items-center justify-center max-h-[65vh] overflow-auto">
+              ${isPdf
+                ? `<iframe src="${inst.receiptImage}" class="w-full h-[55vh] rounded-lg border-0"></iframe>`
+                : `<img src="${inst.receiptImage}" alt="رسید واریزی" class="max-w-full h-auto rounded-lg shadow-sm" />`
+              }
+            </div>
+            <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+              <a href="${inst.receiptImage}" download="receipt_${loan.shortName}_${inst.row}.${isPdf ? 'pdf' : 'jpg'}" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#06B6D4] text-white hover:bg-cyan-600 transition">
+                دانلود رسید (${isPdf ? 'PDF' : 'تصویر'})
+              </a>
+              <button onclick="app.closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                بستن
+              </button>
+            </div>
+          </div>
+        `);
+      }
+
+      // =========================================================================
+      // ۹. مودال‌های ویرایش و افزودن (وام جدید، ویرایش وام، ویرایش/افزودن قسط)
+      // =========================================================================
+      openModal(html) {
+        const backdrop = document.getElementById('modalBackdrop');
+        const content = document.getElementById('modalContent');
+        content.innerHTML = html;
+        backdrop.classList.remove('hidden');
+      }
+
+      closeModal() {
+        document.getElementById('modalBackdrop').classList.add('hidden');
+      }
+
+      openNewLoanModal() {
+        this.openEditLoanModal(null);
+      }
+
+      openEditLoanModal(loanId) {
+        const isEdit = Boolean(loanId);
+        const loan = isEdit ? this.loans.find(l => l.id === loanId) : {
+          shortName: '',
+          name: '',
+          bankName: '',
+          holderName: '',
+          startDate: JalaliUtils.getTodayJalali(),
+          endDate: '',
+          dueDay: '15',
+          baseAmount: 0,
+          accountNumber: '',
+          cardNumber: '',
+          iban: ''
+        };
+
+        this.openModal(`
+          <form onsubmit="app.saveLoanForm(event, '${loanId || ''}')" class="p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-5">
+              <h3 class="text-lg font-extrabold text-slate-800">${isEdit ? 'ویرایش مشخصات پرونده وام' : 'تعریف پرونده وام / قسط جدید'}</h3>
+              <button type="button" onclick="app.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 mb-1">عنوان کامل وام / پرونده *</label>
+                <input required name="name" value="${loan.name || ''}" placeholder="مثلاً: وام مسکن بانک ملت" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">نام کوتاه (برچسب کارت و شیت اکسل) *</label>
+                <input required name="shortName" value="${loan.shortName || ''}" placeholder="مثلاً: مسکن" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">نام بانک / موسسه</label>
+                <input name="bankName" value="${loan.bankName || ''}" placeholder="مثلاً: بانک ملت" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">تاریخ شروع (شمسی) *</label>
+                <input required name="startDate" value="${loan.startDate || ''}" placeholder="1404/01/15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">تاریخ اتمام (شمسی) *</label>
+                <input required name="endDate" value="${loan.endDate || ''}" placeholder="1407/01/15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">روز سررسید در هر ماه (۱ تا ۳۱) *</label>
+                <input required name="dueDay" value="${loan.dueDay || ''}" placeholder="15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">مبلغ پایه هر قسط (ریال) *</label>
+                <input required type="number" name="baseAmount" value="${loan.baseAmount || 0}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">نام صاحب حساب</label>
+                <input name="holderName" value="${loan.holderName || ''}" placeholder="نام و نام خانوادگی" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">شماره حساب</label>
+                <input name="accountNumber" value="${loan.accountNumber || ''}" placeholder="شماره حساب بانکی" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">شماره کارت (۱۶ رقمی)</label>
+                <input name="cardNumber" value="${loan.cardNumber || ''}" placeholder="6037-9975-..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">شماره شبا (IBAN)</label>
+                <input name="iban" value="${loan.iban || ''}" placeholder="IR..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 mt-6 pt-4 border-t border-slate-100">
+              <button type="button" onclick="app.closeModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">انصراف</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#F97316] to-orange-500 hover:from-orange-600 hover:to-orange-500 shadow-sm transition">
+                ${isEdit ? 'ذخیره تغییرات' : 'ایجاد پرونده وام'}
+              </button>
+            </div>
+          </form>
+        `);
+      }
+
+      async saveLoanForm(event, loanId) {
+        event.preventDefault();
+        const fd = new FormData(event.target);
+        const data = {
+          name: fd.get('name').trim(),
+          shortName: fd.get('shortName').trim(),
+          bankName: fd.get('bankName').trim(),
+          startDate: fd.get('startDate').trim(),
+          endDate: fd.get('endDate').trim(),
+          dueDay: fd.get('dueDay').trim(),
+          baseAmount: Number(fd.get('baseAmount')) || 0,
+          holderName: fd.get('holderName').trim(),
+          accountNumber: fd.get('accountNumber').trim(),
+          cardNumber: fd.get('cardNumber').trim(),
+          iban: fd.get('iban').trim().toUpperCase(),
+        };
+
+        if (loanId) {
+          const loan = this.loans.find(l => l.id === loanId);
+          if (loan) {
+            Object.assign(loan, data);
+            await this.saveLoanToCloud(loan);
+            this.showToast('مشخصات پرونده وام با موفقیت ویرایش شد.', 'success');
+          }
+        } else {
+          const newLoan = {
+            id: `loan_${Date.now()}`,
+            ...data,
+            orderIndex: this.loans.length,
+            installments: [
+              {
+                id: `inst_${Date.now()}_1`,
+                row: '1',
+                dueDate: data.startDate,
+                amount: data.baseAmount,
+                paidDate: '',
+                status: 'unpaid',
+                notes: 'قسط اول',
+                receiptImage: '',
+                receiptName: ''
+              }
+            ]
+          };
+          this.loans.push(newLoan);
+          await this.saveLoanToCloud(newLoan, this.loans.length - 1);
+          this.currentLoanId = newLoan.id;
+          this.showToast('پرونده وام جدید ساخته شد.', 'success');
+        }
+
+        this.closeModal();
+        this.render();
+      }
+
+      openInstallmentModal(loanId, instId) {
+        const loan = this.loans.find(l => l.id === loanId);
+        if (!loan) return;
+        const isEdit = Boolean(instId);
+        const nextRowNum = (loan.installments?.length || 0) + 1;
+        const lastDue = loan.installments?.[loan.installments.length - 1]?.dueDate || loan.startDate;
+        const suggestedDue = JalaliUtils.addMonthsJalali(lastDue, 1, loan.dueDay);
+
+        const inst = isEdit ? loan.installments.find(i => i.id === instId) : {
+          row: String(nextRowNum),
+          dueDate: suggestedDue,
+          amount: loan.baseAmount,
+          paidDate: '',
+          status: 'unpaid',
+          notes: ''
+        };
+
+        this.openModal(`
+          <form onsubmit="app.saveInstallmentForm(event, '${loanId}', '${instId || ''}')" class="p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-5">
+              <h3 class="text-lg font-extrabold text-slate-800">${isEdit ? `ویرایش قسط شماره ${inst.row}` : 'افزودن ردیف قسط جدید'}</h3>
+              <button type="button" onclick="app.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">شماره ردیف قسط *</label>
+                <input required name="row" value="${inst.row}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">مبلغ قسط (ریال) *</label>
+                <input required type="number" name="amount" value="${inst.amount}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">تاریخ سررسید (شمسی) *</label>
+                <input required name="dueDate" value="${inst.dueDate}" placeholder="1405/09/15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">تاریخ واریز واقعی (شمسی)</label>
+                <input name="paidDate" value="${inst.paidDate || ''}" placeholder="در صورت پرداخت وارد کنید" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 mb-1">وضعیت پرداخت</label>
+                <select name="status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#06B6D4] focus:outline-none bg-white">
+                  <option value="unpaid" ${inst.status !== 'paid' ? 'selected' : ''}>در انتظار پرداخت (پرداخت نشده)</option>
+                  <option value="paid" ${inst.status === 'paid' ? 'selected' : ''}>پرداخت شده</option>
+                </select>
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 mb-1">توضیحات / بانک مبدا واریز</label>
+                <input name="notes" value="${inst.notes || ''}" placeholder="مثلاً: واریز از همراه بانک ملت" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#06B6D4] focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 mt-6 pt-4 border-t border-slate-100">
+              <button type="button" onclick="app.closeModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">انصراف</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#10B981] hover:bg-emerald-600 shadow-sm transition">
+                ذخیره قسط
+              </button>
+            </div>
+          </form>
+        `);
+      }
+
+      async saveInstallmentForm(event, loanId, instId) {
+        event.preventDefault();
+        const loan = this.loans.find(l => l.id === loanId);
+        if (!loan) return;
+        const fd = new FormData(event.target);
+
+        const status = fd.get('status');
+        let paidDate = fd.get('paidDate').trim();
+        if (status === 'paid' && !paidDate) {
+          paidDate = JalaliUtils.getTodayJalali();
+        }
+
+        const payload = {
+          row: fd.get('row').trim(),
+          amount: Number(fd.get('amount')) || 0,
+          dueDate: fd.get('dueDate').trim(),
+          paidDate,
+          status,
+          notes: fd.get('notes').trim(),
+        };
+
+        if (instId) {
+          const inst = loan.installments.find(i => i.id === instId);
+          if (inst) Object.assign(inst, payload);
+        } else {
+          loan.installments.push({
+            id: `inst_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            ...payload,
+            receiptImage: '',
+            receiptName: ''
+          });
+        }
+
+        await this.saveLoanToCloud(loan);
+        this.closeModal();
+        this.render();
+        this.showToast('اطلاعات قسط با موفقیت ذخیره شد.', 'success');
+      }
+
+      openGenerateInstallmentsModal(loanId) {
+        const loan = this.loans.find(l => l.id === loanId);
+        if (!loan) return;
+        const lastInst = loan.installments?.[loan.installments.length - 1];
+        const nextStart = lastInst ? JalaliUtils.addMonthsJalali(lastInst.dueDate, 1, loan.dueDay) : loan.startDate;
+
+        this.openModal(`
+          <form onsubmit="app.generateMonthlyInstallments(event, '${loanId}')" class="p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <h3 class="text-base font-extrabold text-slate-800">تولید خودکار اقساط ماهانه</h3>
+              <button type="button" onclick="app.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">با این ابزار می‌توانید به تعداد دلخواه قسط ماهانه با تاریخ سررسید شمسی منظم ایجاد کنید.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">تعداد اقساط</label>
+                <input required type="number" min="1" max="120" name="count" value="12" class="w-full px-3 py-2 rounded-xl border border-slate-200 ltr-num text-left" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">تاریخ شروع (شمسی)</label>
+                <input required name="startDate" value="${nextStart}" class="w-full px-3 py-2 rounded-xl border border-slate-200 ltr-num text-left" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">مبلغ هر قسط (ریال)</label>
+                <input required type="number" name="amount" value="${loan.baseAmount}" class="w-full px-3 py-2 rounded-xl border border-slate-200 ltr-num text-left" />
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 mt-5 pt-3 border-t border-slate-100">
+              <button type="button" onclick="app.closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">انصراف</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#06B6D4] text-white hover:bg-cyan-600">تولید اقساط</button>
+            </div>
+          </form>
+        `);
+      }
+
+      async generateMonthlyInstallments(event, loanId) {
+        event.preventDefault();
+        const loan = this.loans.find(l => l.id === loanId);
+        if (!loan) return;
+        const fd = new FormData(event.target);
+        const count = Math.min(120, Math.max(1, Number(fd.get('count')) || 1));
+        const startDate = fd.get('startDate').trim();
+        const amount = Number(fd.get('amount')) || loan.baseAmount;
+        const startRow = (loan.installments?.length || 0) + 1;
+
+        for (let i = 0; i < count; i++) {
+          const dueDate = JalaliUtils.addMonthsJalali(startDate, i, loan.dueDay);
+          loan.installments.push({
+            id: `inst_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+            row: String(startRow + i),
+            dueDate,
+            amount,
+            paidDate: '',
+            status: 'unpaid',
+            notes: '',
+            receiptImage: '',
+            receiptName: ''
+          });
+        }
+
+        await this.saveLoanToCloud(loan);
+        this.closeModal();
+        this.render();
+        this.showToast(`${count} قسط جدید با موفقیت به جدول اضافه شد.`, 'success');
+      }
+
+      openAlarmSettingsModal() {
+        this.openModal(`
+          <form onsubmit="app.saveAlarmSettings(event)" class="p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <h3 class="text-base font-extrabold text-slate-800">تنظیمات هشدار هوشمند شمسی و ابر</h3>
+              <button type="button" onclick="app.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            </div>
+            <div class="space-y-4 text-sm">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">یادآوری سررسید از چند روز قبل؟</label>
+                <input type="number" min="1" max="30" name="alertDaysBefore" value="${this.settings.alertDaysBefore}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 ltr-num text-left" />
+              </div>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" name="soundEnabled" ${this.settings.soundEnabled ? 'checked' : ''} class="w-4 h-4 accent-[#F97316]" />
+                <span class="text-xs font-bold text-slate-700">فعال بودن زنگ هشدار صوتی</span>
+              </label>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/70 text-xs text-slate-600">
+                وضعیت همگام‌سازی ابری: <strong>${this.cloudConnected ? 'متصل به سرور ابری (همگام در تمام دستگاه‌ها)' : 'حالت پشتیبان محلی'}</strong>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 mt-6 pt-3 border-t border-slate-100">
+              <button type="button" onclick="app.closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">بستن</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#F97316] text-white">ذخیره تنظیمات</button>
+            </div>
+          </form>
+        `);
+      }
+
+      saveAlarmSettings(event) {
+        event.preventDefault();
+        const fd = new FormData(event.target);
+        this.settings.alertDaysBefore = Number(fd.get('alertDaysBefore')) || 5;
+        this.settings.soundEnabled = fd.get('soundEnabled') === 'on';
+        this.saveToLocalFallback();
+        this.closeModal();
+        this.render();
+        this.showToast('تنظیمات هشدار ذخیره شد.', 'success');
+      }
+
+      confirmDeleteLoan(loanId) {
+        const loan = this.loans.find(l => l.id === loanId);
+        if (!loan) return;
+        this.openModal(`
+          <div class="p-6 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl font-bold">!</div>
+            <h3 class="text-base font-extrabold text-slate-800 mb-1">حذف پرونده «${loan.name}»</h3>
+            <p class="text-xs text-slate-500 mb-5">آیا از حذف کامل این پرونده و تمامی اقساط آن مطمئن هستید؟</p>
+            <div class="flex items-center justify-center gap-2">
+              <button onclick="app.closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">انصراف</button>
+              <button onclick="app.deleteLoanConfirmed('${loanId}')" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">بله، حذف شود</button>
+            </div>
+          </div>
+        `);
+      }
+
+      async deleteLoanConfirmed(loanId) {
+        this.loans = this.loans.filter(l => l.id !== loanId);
+        this.saveToLocalFallback();
+        // در صورت اتصال ابری، سند را به عنوان حذف‌شده علامت‌گذاری یا از لیست حذف می‌کنیم
+        if (this.cloudConnected && this.db && this.user) {
+          try {
+            const { deleteDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+            await deleteDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', 'installment_loans', loanId));
+          } catch (e) {}
+        }
+        this.currentLoanId = null;
+        this.closeModal();
+        this.render();
+        this.showToast('پرونده وام حذف شد.', 'info');
+      }
+
+      confirmResetToExcel() {
+        this.openModal(`
+          <div class="p-6 text-center">
+            <h3 class="text-base font-extrabold text-slate-800 mb-2">بازنشانی داده‌ها به فایل اکسل اولیه</h3>
+            <p class="text-xs text-slate-500 mb-5">با تایید این گزینه، ۱۱ پرونده اصلی فایل اکسل مجدداً بارگذاری می‌شوند.</p>
+            <div class="flex items-center justify-center gap-2">
+              <button onclick="app.closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">انصراف</button>
+              <button onclick="app.resetToExcelConfirmed()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#F97316] text-white">بازنشانی داده‌ها</button>
+            </div>
+          </div>
+        `);
+      }
+
+      async resetToExcelConfirmed() {
+        this.loans = buildInitialExcelLoans();
+        await this.syncAllLoansToCloud();
+        this.currentLoanId = null;
+        this.closeModal();
+        this.render();
+        this.showToast('داده‌های اولیه فایل اکسل با موفقیت بازیابی شدند.', 'success');
+      }
+
+      // =========================================================================
+      // ۱۰. خروجی اکسل (XLSX) کلی و اختصاصی هر وام با فرمت استاندارد فارسی
+      // =========================================================================
+      exportAllExcel() {
+        if (typeof XLSX === 'undefined') {
+          this.showToast('کتابخانه اکسل در حال بارگذاری است، لحظه‌ای صبر کنید.', 'warning');
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+
+        // شیت اول: خلاصه کل پرونده‌ها
+        const summaryRows = [
+          ['عنوان وام', 'نام کوتاه', 'بانک', 'تاریخ شروع', 'تاریخ اتمام', 'روز سررسید', 'مبلغ پایه (ریال)', 'شماره شبا', 'شماره کارت', 'شماره حساب', 'تعداد کل اقساط', 'تعداد پرداختی', 'مجموع پرداختی (ریال)']
+        ];
+        this.loans.forEach(l => {
+          const paid = (l.installments || []).filter(i => i.status === 'paid');
+          const sumPaid = paid.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+          summaryRows.push([
+            l.name, l.shortName, l.bankName || '', l.startDate, l.endDate, l.dueDay,
+            Number(l.baseAmount) || 0, l.iban || '', l.cardNumber || '', l.accountNumber || '',
+            (l.installments || []).length, paid.length, sumPaid
+          ]);
+        });
+        const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+        XLSX.utils.book_append_sheet(wb, wsSummary, 'خلاصه کل اقساط');
+
+        // شیت مجزا برای هر پرونده وام
+        this.loans.forEach((loan, idx) => {
+          const sheetRows = [
+            [loan.name],
+            [`تاریخ شروع: ${loan.startDate}`, `تاریخ اتمام: ${loan.endDate}`, `شبا: ${loan.iban || '-'}`, `کارت: ${loan.cardNumber || '-'}`, `حساب: ${loan.accountNumber || '-'}`],
+            [],
+            ['ردیف', 'تاریخ سررسید', 'مبلغ قسط (ریال)', 'تاریخ واریز', 'وضعیت پرداخت', 'دارای رسید', 'توضیحات']
+          ];
+          (loan.installments || []).forEach(inst => {
+            sheetRows.push([
+              inst.row,
+              inst.dueDate,
+              Number(inst.amount) || 0,
+              inst.paidDate || '',
+              inst.status === 'paid' ? 'پرداخت شده' : 'در انتظار پرداخت',
+              inst.receiptImage ? 'بله' : 'خیر',
+              inst.notes || ''
+            ]);
+          });
+          const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+          const safeSheetName = (loan.shortName || `وام_${idx + 1}`).replace(/[\\/?*[\]]/g, '').slice(0, 28);
+          XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+        });
+
+        const fileName = `Gozaresh_Aghsat_${JalaliUtils.getTodayJalali().replace(/\//g, '-')}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+        this.showToast('فایل اکسل جامع تمام وام‌ها دانلود شد.', 'success');
+      }
+
+      exportSingleLoanExcel(loanId) {
+        const loan = this.loans.find(l => l.id === loanId);
+        if (!loan || typeof XLSX === 'undefined') return;
+
+        const wb = XLSX.utils.book_new();
+        const rows = [
+          [loan.name],
+          [`شروع: ${loan.startDate}`, `پایان: ${loan.endDate}`, `سررسید ماهانه: ${loan.dueDay}`, `شبا: ${loan.iban || '-'}`, `کارت: ${loan.cardNumber || '-'}`, `حساب: ${loan.accountNumber || '-'}`],
+          [],
+          ['ردیف', 'تاریخ سررسید', 'مبلغ قسط (ریال)', 'تاریخ واریز', 'وضعیت', 'توضیحات']
+        ];
+        (loan.installments || []).forEach(inst => {
+          rows.push([
+            inst.row,
+            inst.dueDate,
+            Number(inst.amount) || 0,
+            inst.paidDate || '',
+            inst.status === 'paid' ? 'پرداخت شده' : 'پرداخت نشده',
+            inst.notes || ''
+          ]);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const sheetName = (loan.shortName || 'اقساط').replace(/[\\/?*[\]]/g, '').slice(0, 28);
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        XLSX.writeFile(wb, `${sheetName}_${JalaliUtils.getTodayJalali().replace(/\//g, '-')}.xlsx`);
+        this.showToast(`خروجی اکسل «${loan.shortName}» آماده و دانلود شد.`, 'success');
+      }
     }
 
-    function closeReceiptViewer() {
-      document.getElementById('receiptViewerModal').classList.add('hidden');
-      document.getElementById('receiptViewerModal').classList.remove('flex');
-    }
-
-    function openNewLoanModal() {
-      document.getElementById('newLoanModal').classList.remove('hidden');
-      document.getElementById('newLoanModal').classList.add('flex');
-    }
-
-    function closeNewLoanModal() {
-      document.getElementById('newLoanModal').classList.add('hidden');
-      document.getElementById('newLoanModal').classList.remove('flex');
-    }
-
-    function createNewLoan(e) {
-      e.preventDefault();
-      const title = document.getElementById('newLoanTitle').value;
-      const defaultAmount = Number(document.getElementById('newLoanAmount').value);
-      const dueDay = Number(document.getElementById('newLoanDueDay').value);
-      const totalCount = Number(document.getElementById('newLoanCount').value);
-
-      const newLoan = {
-        id: 'loan_' + Date.now(),
-        title,
-        dueDay,
-        defaultAmount,
-        status: 'در حال پرداخت',
-        totalCount,
-        installments: []
-      };
-      loans.unshift(newLoan);
-      activeLoanId = newLoan.id;
-      saveState();
-      closeNewLoanModal();
-      renderKPIs();
-      renderTabs();
-    }
-
-    function exportCurrentExcel() {
-      const wb = XLSX.utils.book_new();
-      loans.forEach(loan => {
-        const rows = loan.installments.map(i => ({
-          'ردیف': i.row,
-          'تاریخ سررسید': i.dueDate,
-          'مبلغ پرداختی (ریال)': i.amount,
-          'تاریخ پرداخت قسط': i.paidDate,
-          'وضعیت': i.isPaid ? 'پرداخت شده' : 'در انتظار',
-          'فیش پیوست': i.receiptData ? 'دارد' : 'ندارد',
-          'توضیحات': i.desc || ''
-        }));
-        const ws = XLSX.utils.json_to_sheet(rows);
-        const safeSheetName = loan.title.replace(/[\\/?*[\]]/g, '').slice(0, 30);
-        XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
-      });
-      XLSX.writeFile(wb, 'Paying_Updated_Dashboard.xlsx');
-    }
-
-    function resetToExcelDefault() {
-      if (!confirm('تمام تغییرات محلی و فیش‌های آپلودشده پاک شده و داده‌های اولیه فایل اکسل بازگردانی می‌شوند. ادامه می‌دهید؟')) return;
-      localStorage.removeItem('farshad_loans_v1');
-      loans = JSON.parse(JSON.stringify(INITIAL_LOANS));
-      activeLoanId = loans[0].id;
-      renderKPIs();
-      renderTabs();
-    }
-
-    // Initialize
-    renderKPIs();
-    renderTabs();
+    // راه‌اندازی سراسری برنامه
+    window.app = new InstallmentManagerApp();
   </script>
 </body>
 </html>
